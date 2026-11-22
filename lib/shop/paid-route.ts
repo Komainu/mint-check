@@ -10,6 +10,7 @@ import { sharedResourceServer } from "./payment";
 import { buildRoutes } from "./catalog";
 import type { Product, ProductInput } from "./types";
 import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "./query-log";
+import { TTL_BY_SLUG, cacheKey, cached } from "./result-cache";
 
 /** 商品が受け付ける入力の名前だけを、GET のクエリか POST の JSON 本文から読む */
 export async function readInput(
@@ -49,8 +50,11 @@ export function createPaidRoute(product: Product): { GET: Handler; POST: Handler
       nonceFromPaymentHeader(request.headers.get("payment-signature") ?? request.headers.get("x-payment")),
       describeTarget(input),
     );
-    const result = await product.run(input);
-    return NextResponse.json(result.body, { status: result.status });
+    // 同じ入力が短時間に続いたら結果を使い回す（料金は毎回いただく）
+    const { result, hit } = await cached(cacheKey(product.slug, input), () => product.run(input), {
+      ttlMs: TTL_BY_SLUG[product.slug],
+    });
+    return NextResponse.json(result.body, { status: result.status, headers: { "x-cache": hit ? "HIT" : "MISS" } });
   }
 
   // 初回の呼び出し時に組み立てる（ビルド時に外部へ接続しないため）
