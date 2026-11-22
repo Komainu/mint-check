@@ -1,6 +1,6 @@
 /** 商品一覧（/openapi.json・/.well-known/x402）のテスト: npx tsx scripts/discovery-test.ts */
 import { PRODUCTS } from "../lib/products";
-import { buildOpenApi, buildWellKnownX402, priceToUsdString } from "../lib/shop/discovery";
+import { buildOpenApi, buildSkillMd, buildWellKnownX402, priceToUsdString } from "../lib/shop/discovery";
 import { productPath } from "../lib/shop/types";
 
 let failed = 0;
@@ -38,4 +38,12 @@ const wk = buildWellKnownX402(PRODUCTS);
 expect("well-known: version 1 と全商品の URL", wk.version === 1 && wk.resources.length === PRODUCTS.length && wk.resources.every(u => u.startsWith("https://")));
 
 console.log(failed ? `\n${failed} 件失敗` : "\nすべて通過");
+// SKILL.md（2026-11-22）
+{
+  const md = buildSkillMd(PRODUCTS);
+  expect("SKILL.md に全商品の窓口と価格", PRODUCTS.every(p => md.includes(`/api/${p.slug}?`) && md.includes(`(${p.price()} per call)`)));
+  expect("SKILL.md に支払いの方法と openapi", md.includes("PAYMENT-SIGNATURE") && md.includes("/openapi.json"));
+  expect("Mint Check に保有者の偏りの補足と実在の例", md.includes("TOP_HOLDER_LARGE_SHARE") && md.includes("0x9e7a06c281355f60570e47a12650c89fe1d36ff3"));
+  expect("先頭は SKILL の frontmatter", md.startsWith("---\nname: "));
+}
 process.exit(failed ? 1 : 0);

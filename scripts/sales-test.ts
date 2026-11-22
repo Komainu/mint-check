@@ -5,6 +5,7 @@
 import { x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { saleFromSettlement, notionPageBody, writeSale, attachSalesLog, type Sale } from "../lib/shop/sales-log";
+import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "../lib/shop/query-log";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -69,6 +70,26 @@ function fakeFetch(status = 200, captured: Captured[] = []): typeof fetch {
   expect("記録元は API自動", body.properties["記録元"].select.name === "API自動");
   const own = notionPageBody({ ...s, payer: OWNER } as Sale, "ds-1", OWNER.toUpperCase().replace("0X", "0x")) as any;
   expect("運営者の購入は「運営者」", own.properties["区分"].select.name === "運営者");
+
+  console.log("\n## 照会対象（2026-11-22）");
+  expect("アドレスはそのまま", describeTarget({ address: "0xAbC", tokenId: null }) === "0xAbC");
+  expect("tokenId は名前付きで足す", describeTarget({ address: "0xabc", tokenId: "7" }) === "0xabc tokenId=7");
+  expect("URL は origin とパスだけ（クエリは捨てる）", describeTarget({ url: "https://seller.example/api/x?key=SECRET#a", method: "GET" }) === "url=https://seller.example/api/x method=GET");
+  expect("空なら null", describeTarget({ address: null }) === null);
+  const NONCE = "0x" + "ab".repeat(32);
+  const header = Buffer.from(JSON.stringify({ x402Version: 2, payload: { authorization: { from: BUYER, nonce: NONCE.toUpperCase().replace("0X", "0x") } } })).toString("base64");
+  expect("支払いの見出しから nonce を読む（小文字に）", nonceFromPaymentHeader(header) === NONCE);
+  expect("壊れた見出しは null", nonceFromPaymentHeader("@@@") === null && nonceFromPaymentHeader(null) === null);
+  rememberTarget(nonceFromPaymentHeader(header), "0xNFT");
+  const withTarget = saleFromSettlement(
+    { result: ok(), requirements, paymentPayload: { ...payload("https://mint-check.vercel.app/api/mint-check"), payload: { authorization: { nonce: NONCE } } } } as never,
+    at,
+  )!;
+  expect("決済後の売上に照会対象が付く", withTarget.target === "0xNFT");
+  expect("Notion の「照会対象」に入る", (notionPageBody(withTarget, "ds-1", OWNER) as any).properties["照会対象"].rich_text[0].text.content === "0xNFT");
+  const again = saleFromSettlement({ result: ok(), requirements, paymentPayload: { ...payload("https://x/api/mint-check"), payload: { authorization: { nonce: NONCE } } } } as never)!;
+  expect("一度使った照会対象は残らない", again.target === null);
+  expect("照会対象がなければ空文字", (notionPageBody(s, "ds-1", OWNER) as any).properties["照会対象"].rich_text[0].text.content === "");
 
   console.log("\n## 書き込み");
   const saved = { ...process.env };

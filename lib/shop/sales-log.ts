@@ -14,6 +14,7 @@ import { after } from "next/server";
 import type { SettleResultContext } from "@x402/core/server";
 import { PRODUCTS } from "@/lib/products";
 import { productPath } from "./types";
+import { nonceFromPayload, takeTarget } from "./query-log";
 
 const DEFAULT_SALES_DATA_SOURCE_ID = "41bd7043-0798-81bb-92cc-000b06f6cd5f";
 const DEFAULT_OWNER_ADDRESS = "0xe0f8476aee274ca1dd3176949d5c277350a96238";
@@ -31,6 +32,8 @@ export type Sale = {
   amountUsdc: number;
   transaction: string;
   network: string;
+  /** 客が調べたもの（2026-11-22 から）。わからなければ null */
+  target?: string | null;
 };
 
 /** 決済の結果から、記録する売上の中身を作る。記録しないものは null */
@@ -56,6 +59,7 @@ export function saleFromSettlement(ctx: Pick<SettleResultContext, "result" | "re
     amountUsdc: Number.isFinite(amountUsdc) ? amountUsdc : 0,
     transaction: result.transaction,
     network: result.network ?? requirements.network,
+    target: takeTarget(nonceFromPayload(paymentPayload)),
   };
 }
 
@@ -82,6 +86,7 @@ export function notionPageBody(sale: Sale, dataSourceId: string, ownerAddress: s
       取引: { url: net ? net.explorer + sale.transaction : null },
       ネットワーク: { select: { name: net?.name ?? sale.network } },
       記録元: { select: { name: "API自動" } },
+      照会対象: { rich_text: text(sale.target ?? "") },
     },
   };
 }

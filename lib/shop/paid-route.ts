@@ -9,6 +9,7 @@ import { withX402 } from "@x402/next";
 import { sharedResourceServer } from "./payment";
 import { buildRoutes } from "./catalog";
 import type { Product, ProductInput } from "./types";
+import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "./query-log";
 
 /** 商品が受け付ける入力の名前だけを、GET のクエリか POST の JSON 本文から読む */
 export async function readInput(
@@ -43,6 +44,11 @@ export function createPaidRoute(product: Product): { GET: Handler; POST: Handler
   async function handler(request: NextRequest): Promise<NextResponse> {
     const input = await readInput(request, keys);
     if ("error" in input) return NextResponse.json({ error: input.error }, { status: 400 });
+    // 照会対象を覚えておき、決済後の売上記録で使う
+    rememberTarget(
+      nonceFromPaymentHeader(request.headers.get("payment-signature") ?? request.headers.get("x-payment")),
+      describeTarget(input),
+    );
     const result = await product.run(input);
     return NextResponse.json(result.body, { status: result.status });
   }

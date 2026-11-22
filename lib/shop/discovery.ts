@@ -85,3 +85,63 @@ export function buildWellKnownX402(products: readonly Product[]) {
     resources: products.map(p => `${PUBLIC_ORIGIN}${productPath(p)}`),
   };
 }
+
+/**
+ * /SKILL.md と /llms.txt（2026-11-22 追加）。エージェントが読んでそのまま呼べる案内。
+ * PRODUCTS から作るので、商品を足せば自動で載る。
+ */
+/** 説明文（マニフェストで固定）のあとに足す、SKILL.md だけの補足と入力例 */
+const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, string> }> = {
+  "mint-check": {
+    note: "Also returns holder concentration from an NFT indexer (`mint.holderConcentration`: holder count, top-1 and top-10 share, top holders marked owner/deployer) with flags `TOP_HOLDER_LARGE_SHARE` and `TOP10_HOLD_MAJORITY`.",
+    example: { address: "0x9e7a06c281355f60570e47a12650c89fe1d36ff3" },
+  },
+  "tokenized-stock-check": {
+    note: "Also reads Coinbase's oracle registry: `CORPORATE_ACTION_PAUSE` means the price feed is frozen for a split or similar action.",
+  },
+};
+
+export function buildSkillMd(products: Product[]): string {
+  const lines: string[] = [
+    "---",
+    "name: ai-agent-shop-onchain-prechecks",
+    "description: Pay-per-call on-chain pre-checks on Base over x402 (USDC). Use before minting an NFT, before paying an unfamiliar x402 endpoint, or before trading or lending against a tokenized stock.",
+    "---",
+    "",
+    "# AI Agent Shop: on-chain pre-checks on Base",
+    "",
+    "Facts only, not advice. Every response lists what could not be measured in `notMeasured`, and risks in `flags` (machine-readable `code` plus a short `note`).",
+    "",
+    "## How to pay",
+    "",
+    "- Protocol: x402 v2, scheme `exact`, USDC on Base (eip155:8453). No account, no API key.",
+    "- Call the endpoint without payment, read the `PAYMENT-REQUIRED` header (402), sign, and retry with `PAYMENT-SIGNATURE`. Any x402 client works (for example `@x402/fetch`, Coinbase agentic wallet / Base MCP `initiate_x402_request`).",
+    "- You are charged only for a 2xx answer. Invalid input returns 400 and is not charged.",
+    `- Machine-readable list: ${PUBLIC_ORIGIN}/openapi.json`,
+    "",
+    "## Tools",
+    "",
+  ];
+  for (const p of products) {
+    const props = p.bazaar.inputSchema.properties as Record<string, { description?: string }>;
+    const req = new Set(p.bazaar.inputSchema.required ?? []);
+    const extra = SKILL_EXTRAS[p.slug] ?? {};
+    const example = new URLSearchParams(
+      extra.example ?? Object.fromEntries(Object.entries(p.bazaar.inputExample).map(([k, v]) => [k, String(v)])),
+    ).toString();
+    lines.push(
+      `### ${p.serviceName} (${p.price()} per call)`,
+      "",
+      p.description,
+      ...(extra.note ? ["", extra.note] : []),
+      "",
+      `- \`GET ${PUBLIC_ORIGIN}${productPath(p)}?${example}\` (or \`POST\` with the same fields as JSON)`,
+      ...Object.entries(props).map(
+        ([k, s]) => `- \`${k}\`${req.has(k) ? " (required)" : " (optional)"}: ${s.description ?? ""}`,
+      ),
+      "",
+    );
+  }
+  lines.push("## Contact", "", "gemini322795@gmail.com", "");
+  return lines.join("\n");
+}
