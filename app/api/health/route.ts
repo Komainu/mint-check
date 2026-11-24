@@ -5,6 +5,7 @@
 import { NextResponse } from "next/server";
 import { makeClient } from "@/lib/products/mint-check/checks";
 import pkg from "@/package.json";
+import { getBuilderCode } from "@/lib/shop/builder-code";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,8 @@ export async function GET(): Promise<NextResponse> {
     {
       ok: blockNumber !== null,
       version: pkg.version,
+      // Builder Code は 402 応答とオンチェーンに公開される値なので、そのまま出してよい
+      builderCode: getBuilderCode() ?? (process.env.BASE_BUILDER_CODE ? "invalid" : "unset"),
       rpc: { base: hostOnly(process.env.BASE_RPC_URL), blockNumber, latencyMs: Date.now() - started },
     },
     { headers: { "cache-control": "no-store" } },
