@@ -6,6 +6,8 @@
  * （scripts/shop-test.ts が登録済みのハッシュと照合する）。
  */
 import { declareDiscoveryExtension } from "@x402/extensions/bazaar";
+import { BUILDER_CODE, declareBuilderCodeExtension } from "@x402/extensions/builder-code";
+import { getBuilderCode } from "./builder-code";
 import { getPaymentSettings } from "./payment";
 import { productPath, type Product } from "./types";
 
@@ -50,8 +52,14 @@ export function buildRouteConfig(product: Product) {
         inputSchema: product.bazaar.inputSchema,
         output: { example: product.bazaar.outputExample },
       }),
+      ...builderCodeExtension(),
     },
   };
+}
+
+function builderCodeExtension() {
+  const code = getBuilderCode();
+  return code ? { [BUILDER_CODE]: declareBuilderCodeExtension(code) } : {};
 }
 
 /** パス付きで登録する（ワイルドカードにしない） */
