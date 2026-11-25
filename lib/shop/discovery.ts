@@ -96,6 +96,9 @@ const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, str
     note: "Also returns holder concentration from an NFT indexer (`mint.holderConcentration`: holder count, top-1 and top-10 share, top holders marked owner/deployer) with flags `TOP_HOLDER_LARGE_SHARE` and `TOP10_HOLD_MAJORITY`.",
     example: { address: "0x9e7a06c281355f60570e47a12650c89fe1d36ff3" },
   },
+  "x402-seller-check": {
+    note: "Use it as a pre-flight before your agent pays an x402 seller it has not used before: it shows the real price in USD, who receives the money (payTo: EOA, EIP-7702 or contract) and whether the payment would fail. It also looks the endpoint up in the CDP Bazaar (`bazaarListing`): listed or not, whether the listing's price, network and payTo match the live 402, and 30-day calls and payers. Sellers: use it to see whether your endpoint is actually in the catalog.",
+  },
   "tokenized-stock-check": {
     note: "Also reads Coinbase's oracle registry: `CORPORATE_ACTION_PAUSE` means the price feed is frozen for a split or similar action.",
   },

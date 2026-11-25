@@ -9,6 +9,7 @@
  * お金の判断（買うべき・危ない）は出さない。出すのは事実と、その根拠だけ。
  */
 import { createPublicClient, http, isAddress, getAddress, type PublicClient } from "viem";
+import { findListing, normalizeResource, type CatalogLookup } from "./catalog";
 import { base, baseSepolia } from "viem/chains";
 import type { ProbeResponse, Prober } from "./probe";
 
@@ -128,7 +129,7 @@ async function readEip712(client: PublicClient, asset: `0x${string}`) {
   return { name, version, source: "name()/version()" };
 }
 
-export type SellerCheckOptions = { prober: Prober; clients: Clients; now?: () => Date };
+export type SellerCheckOptions = { prober: Prober; clients: Clients; now?: () => Date; catalog?: CatalogLookup };
 
 export async function runSellerCheck(url: URL, method: "GET" | "POST", opts: SellerCheckOptions) {
   const checks: Check[] = [];
@@ -136,7 +137,7 @@ export async function runSellerCheck(url: URL, method: "GET" | "POST", opts: Sel
   const notMeasured: { item: string; reason: string }[] = [
     { item: "delivery_after_payment", reason: "This check never pays, so it cannot see what the seller returns after payment." },
     { item: "server_route_config", reason: "Server-side settings (route matching, facilitator keys) are not visible from outside." },
-    { item: "payment_history", reason: "Past payments to payTo and Bazaar call counts are not read in this version." },
+    { item: "payment_history", reason: "Payments to payTo are not read on-chain; 30-day calls and payers come from the CDP Bazaar listing when it exists." },
   ];
   const checkedAt = (opts.now ?? (() => new Date()))().toISOString();
 
@@ -318,8 +319,73 @@ export async function runSellerCheck(url: URL, method: "GET" | "POST", opts: Sel
   };
   if (pr && x402Version === 2) {
     if (!bazaar.present) add("bazaar", "warn", "No Bazaar discovery extension: the endpoint is hard to find by search.");
-    else if (!bazaar.hasInputSchema || !bazaar.hasOutputExample) add("bazaar", "warn", "Bazaar extension lacks an input schema or output example; agents cannot tell how to call it.");
+    else if (!bazaar.hasInputSchema || !bazaar.hasOutputExample || !bazaar.hasInputExample) {
+      const missing = [
+        !bazaar.hasInputExample && "an input example (info.input)",
+        !bazaar.hasInputSchema && "an input schema (schema)",
+        !bazaar.hasOutputExample && "an output example (info.output.example)",
+      ].filter(Boolean);
+      add("bazaar", "warn", `Bazaar extension is missing ${missing.join(" and ")}; agents cannot tell how to call it or what comes back.`);
+    }
     else add("bazaar", "pass", "Bazaar extension has input and output information.");
+  }
+
+  // 5. CDP の Bazaar に今載っているか、掲載の条件が実物と同じか
+  let bazaarListing: Record<string, unknown> | null = null;
+  if (pr && opts.catalog) {
+    const target = resourceUrl && normalizeResource(resourceUrl)?.startsWith("https://") ? resourceUrl : url.toString();
+    try {
+      const { item, sameHost } = await findListing(opts.catalog, target);
+      if (!item) {
+        bazaarListing = { listed: false, searched: normalizeResource(target), otherListingsOnHost: sameHost };
+        add(
+          "bazaar_listing",
+          "info",
+          `Not found in the CDP Bazaar search${sameHost ? ` (${sameHost} other listing(s) on this host are)` : ""}. CDP lists an endpoint only after its first payment settles through the CDP facilitator; if you have had paid calls, it is missing or dropped out.`,
+        );
+      } else {
+        const live = accepts.map(a => ({
+          network: str(a.network) ? (V1_NETWORKS[str(a.network)!] ?? str(a.network)) : null,
+          amount: str(a.amount) ?? str(a.maxAmountRequired),
+          payTo: str(a.payTo)?.toLowerCase() ?? null,
+        }));
+        const listedAccepts = (item.accepts ?? []).map(a => ({
+          network: a.network ? (V1_NETWORKS[a.network] ?? a.network) : null,
+          amount: a.amount ?? a.maxAmountRequired ?? null,
+          payTo: a.payTo?.toLowerCase() ?? null,
+        }));
+        const same = (k: "network" | "amount" | "payTo") =>
+          listedAccepts.length > 0 && listedAccepts.every(l => live.some(v => v[k] === l[k]));
+        const match = { network: same("network"), price: same("amount"), payTo: same("payTo") };
+        bazaarListing = {
+          listed: true,
+          resource: item.resource,
+          lastUpdated: item.lastUpdated ?? null,
+          calls30d: item.quality?.l30DaysTotalCalls ?? null,
+          payers30d: item.quality?.l30DaysUniquePayers ?? null,
+          lastCalledAt: item.quality?.lastCalledAt ?? null,
+          listedAccepts,
+          matchesLive402: match,
+          otherListingsOnHost: Math.max(0, sameHost - 1),
+        };
+        const diff = (Object.keys(match) as (keyof typeof match)[]).filter(k => !match[k]);
+        const usage =
+          item.quality?.l30DaysTotalCalls !== undefined
+            ? ` 30-day calls ${item.quality.l30DaysTotalCalls} from ${item.quality.l30DaysUniquePayers ?? "?"} payer(s).`
+            : "";
+        if (diff.length) {
+          add(
+            "bazaar_listing",
+            "warn",
+            `Listed in the CDP Bazaar, but the listing's ${diff.join(", ")} differ(s) from the live 402 (listing last updated ${item.lastUpdated ?? "unknown"}). Buyers browsing the catalog see stale terms; the listing refreshes after the next settled payment.${usage}`,
+          );
+        } else add("bazaar_listing", "pass", `Listed in the CDP Bazaar with the same network, price and payTo as the live 402 (last updated ${item.lastUpdated ?? "unknown"}).${usage}`);
+      }
+    } catch {
+      notMeasured.push({ item: "bazaar_listing", reason: "The CDP Bazaar search did not answer." });
+    }
+  } else if (pr) {
+    notMeasured.push({ item: "bazaar_listing", reason: "Catalog lookup is off in this run." });
   }
 
   const summary = { pass: 0, warn: 0, fail: 0, info: 0 };
@@ -346,6 +412,7 @@ export async function runSellerCheck(url: URL, method: "GET" | "POST", opts: Sel
       resource: { url: resourceUrl, description: description ? short(description, 600) : null, serviceName, tags },
       accepts: outAccepts,
       bazaar,
+      bazaarListing,
       checks,
       notMeasured,
       disclaimer:

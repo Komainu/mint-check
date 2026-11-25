@@ -6,6 +6,7 @@
 import type { Product } from "@/lib/shop/types";
 import { makeClients, runSellerCheck } from "./checks";
 import { httpsProber, validateTargetUrl } from "./probe";
+import { cdpCatalogLookup } from "./catalog";
 
 export const x402SellerCheck: Product = {
   slug: "x402-seller-check",
@@ -95,7 +96,7 @@ export const x402SellerCheck: Product = {
     if ("error" in target) return { status: 400, body: { error: `${target.error} You were not charged.` } };
     const m = (input.method ?? "GET").toUpperCase();
     if (m !== "GET" && m !== "POST") return { status: 400, body: { error: "method must be GET or POST. You were not charged." } };
-    const out = await runSellerCheck(target.url, m, { prober: httpsProber, clients: makeClients() });
+    const out = await runSellerCheck(target.url, m, { prober: httpsProber, clients: makeClients(), catalog: cdpCatalogLookup() });
     if (out.unreachable) {
       return { status: 502, body: { error: `Could not reach the endpoint: ${out.reason}. You were not charged.` } };
     }

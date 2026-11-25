@@ -273,6 +273,38 @@ console.log("\n## 7. 商品の入口");
   expect("説明文は 500 文字以内", x402SellerCheck.description.length <= 500);
 }
 
+console.log("\n## 8. CDP Bazaar の掲載（v0.17）");
+{
+  const pr = clone(goldenPR) as any;
+  const liveA = pr.accepts[0];
+  const runWith = (catalog: any) =>
+    runSellerCheck(called, "GET", { prober: async () => v2Response(pr), clients: { "eip155:8453": usdcBase }, now: () => new Date("2026-11-25T00:00:00Z"), catalog });
+  const item = (over: any = {}) => ({
+    resource: "https://mint-check.vercel.app/api/mint-check/",
+    accepts: [{ network: liveA.network, amount: liveA.amount, payTo: String(liveA.payTo).toUpperCase().replace("0X", "0x") }],
+    lastUpdated: "2026-11-24T03:22:37Z",
+    quality: { l30DaysTotalCalls: 3, l30DaysUniquePayers: 1 },
+    ...over,
+  });
+  const ok = await runWith(async () => [item(), { resource: "https://mint-check.vercel.app/api/x402-seller-check" }]);
+  expect("掲載あり・条件一致は pass（末尾 / と大文字小文字は無視）", has(ok, "bazaar_listing", "pass"));
+  expect("30日の呼び出し数を出す", (body(ok) as any).bazaarListing.calls30d === 3);
+  const stale = await runWith(async () => [item({ accepts: [{ network: liveA.network, amount: "999", payTo: liveA.payTo }] })]);
+  expect("価格が古い掲載は warn", has(stale, "bazaar_listing", "warn") && (body(stale) as any).bazaarListing.matchesLive402.price === false);
+  let queries: string[] = [];
+  const none = await runWith(async (q: string) => (queries.push(q), q.includes("/") ? [] : [{ resource: "https://mint-check.vercel.app/api/other" }]));
+  expect("見つからなければ info で、URL→ホストの順に2回検索", has(none, "bazaar_listing", "info") && queries.length === 2);
+  expect("同じホストの別掲載の数を出す", (body(none) as any).bazaarListing.otherListingsOnHost === 1);
+  const down = await runWith(async () => { throw new Error("503"); });
+  expect("検索が落ちたら notMeasured（結果は変えない）", (body(down) as any).notMeasured.some((n: any) => n.item === "bazaar_listing") && !body(down).checks.some(c => c.id === "bazaar_listing"));
+  const off = await run(v2Response(pr));
+  expect("catalog なしなら notMeasured", (body(off) as any).notMeasured.some((n: any) => n.item === "bazaar_listing"));
+  const noOut = clone(goldenPR) as any;
+  delete noOut.extensions.bazaar.info.output;
+  const r = await run(v2Response(noOut));
+  expect("Bazaar の注意文は足りないものを名指し", body(r).checks.some(c => c.id === "bazaar" && c.message.includes("an output example") && !c.message.includes("input schema")));
+}
+
 console.log(failed ? `\n${failed} 件失敗` : "\nすべて通過");
 process.exit(failed ? 1 : 0);
 }
