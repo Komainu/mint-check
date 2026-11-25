@@ -63,6 +63,27 @@ export function saleFromSettlement(ctx: Pick<SettleResultContext, "result" | "re
   };
 }
 
+/**
+ * 巡回・検証用のウォレット（多数の x402 の店を少額ずつ順に買って回る）。2026-11-25 の Surf 調査で特定した17個。
+ * 完全なアドレスが分かっているものはそのまま、残りは先頭と末尾で照合する。売上記録の区分を「巡回」にして、外部客から除く。
+ */
+const CRAWLER_FULL = new Set([
+  "0xa1d1c0cf717402ff3651aa4873ccf96410b01978",
+  "0xc9c7b38c0942914fc8ea12063bc92dcd3b581670",
+  "0x171d8021b98c53dcbb3c9c30cbbbeb1b01850fca",
+]);
+const CRAWLER_PARTS: [string, string][] = [
+  ["0x82cef1cd", "5a6f86"], ["0x54e163e9", "c5f4e0"], ["0xaa34bd94", "7e1db3"], ["0x73cc9400", "8bb1ea4"],
+  ["0x8ec901f7", "269d15"], ["0x7722dfae", "be25e4a"], ["0x35fe83e8", "9c3c030"], ["0xf1f15ab1", "be57f9"],
+  ["0x6031551f", "d6c2d1"], ["0x9a1066fe", "af6c92"], ["0x4c29ec4f", "499494"], ["0x3ed93a7b", "5e430e"],
+  ["0x7cca9e70", "5ce328"], ["0xe54bb381", "065876"],
+];
+export function isKnownCrawler(payer: string): boolean {
+  const a = payer.toLowerCase();
+  if (a.length !== 42) return false;
+  return CRAWLER_FULL.has(a) || CRAWLER_PARTS.some(([head, tail]) => a.startsWith(head) && a.endsWith(tail));
+}
+
 function jst(d: Date) {
   const t = new Date(d.getTime() + 9 * 3600_000).toISOString(); // 2026-11-16T21:02:24.000Z の形
   return { label: `${t.slice(0, 10)} ${t.slice(11, 16)}`, iso: `${t.slice(0, 19)}+09:00` };
@@ -80,7 +101,7 @@ export function notionPageBody(sale: Sale, dataSourceId: string, ownerAddress: s
       記録: { title: text(`${when.label} ${sale.productName}`) },
       商品: { select: { name: sale.productName } },
       日時: { date: { start: when.iso } },
-      区分: { select: { name: isOwner ? "運営者" : "外部客" } },
+      区分: { select: { name: isOwner ? "運営者" : isKnownCrawler(sale.payer) ? "巡回" : "外部客" } },
       購入者: { rich_text: text(sale.payer || "不明") },
       "金額(USDC)": { number: sale.amountUsdc },
       取引: { url: net ? net.explorer + sale.transaction : null },

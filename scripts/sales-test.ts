@@ -14,7 +14,7 @@ const expect = (label: string, ok: boolean) => {
 };
 
 const OWNER = "0xe0f8476aee274ca1dd3176949d5c277350a96238";
-const BUYER = "0xC9C7b38c0942914fc8ea12063bc92dcd3b581670";
+const BUYER = "0x1111b38c0942914fc8ea12063bc92dcd3b582222"; // 架空の外部客（実在の巡回ウォレット 0xc9c7… から 2026-11-25 に差し替え）
 const TX = "0x9d482824ab3b5cb8e85af323bbd9a8292a6a8bbbbce156db7afcd2218c22a209";
 const requirements = {
   scheme: "exact",
@@ -70,6 +70,12 @@ function fakeFetch(status = 200, captured: Captured[] = []): typeof fetch {
   expect("記録元は API自動", body.properties["記録元"].select.name === "API自動");
   const own = notionPageBody({ ...s, payer: OWNER } as Sale, "ds-1", OWNER.toUpperCase().replace("0X", "0x")) as any;
   expect("運営者の購入は「運営者」", own.properties["区分"].select.name === "運営者");
+  const crawl = notionPageBody({ ...s, payer: "0xA1D1C0CF717402FF3651AA4873CCF96410B01978".replace("0X", "0x") } as Sale, "ds-1", OWNER) as any;
+  expect("巡回ウォレット（完全一致・大文字）は「巡回」", crawl.properties["区分"].select.name === "巡回");
+  const crawl2 = notionPageBody({ ...s, payer: "0x82cef1cd" + "0".repeat(26) + "5a6f86" } as Sale, "ds-1", OWNER) as any;
+  expect("巡回ウォレット（先頭と末尾）は「巡回」", crawl2.properties["区分"].select.name === "巡回");
+  const near = notionPageBody({ ...s, payer: "0x82cef1cd" + "0".repeat(26) + "5a6f87" } as Sale, "ds-1", OWNER) as any;
+  expect("末尾が違えば外部客のまま", near.properties["区分"].select.name === "外部客");
 
   console.log("\n## 照会対象（2026-11-22）");
   expect("アドレスはそのまま", describeTarget({ address: "0xAbC", tokenId: null }) === "0xAbC");
