@@ -4,38 +4,25 @@
  *   POST /api/<slug>   本文 {"key": "value"}（OpenSea などの JSON 入力向け）
  * 返す status が 400 以上なら課金されない。
  */
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { withX402 } from "@x402/next";
 import { sharedResourceServer } from "./payment";
 import { buildRoutes } from "./catalog";
-import type { Product, ProductInput } from "./types";
+import type { Product } from "./types";
+import { readInput } from "./paid-route-core";
+export { readInput };
 import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "./query-log";
 import { TTL_BY_SLUG, cacheKey, cached } from "./result-cache";
+import { setBackgroundRunner } from "./background";
 
-/** 商品が受け付ける入力の名前だけを、GET のクエリか POST の JSON 本文から読む */
-export async function readInput(
-  request: NextRequest,
-  keys: string[],
-): Promise<ProductInput | { error: string }> {
-  const out: ProductInput = {};
-  if (request.method === "POST") {
-    let body: unknown;
-    try {
-      body = await request.clone().json();
-    } catch {
-      return { error: "Body must be JSON, for example {\"address\":\"0x...\"}." };
-    }
-    if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "Body must be a JSON object." };
-    const b = body as Record<string, unknown>;
-    for (const k of keys) {
-      const v = b[k];
-      out[k] = typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
-    }
-    return out;
+// Vercel（Next.js）では、返事のあとの仕事を after で続ける。リクエストの外では待たずに始める
+setBackgroundRunner(task => {
+  try {
+    after(() => task().then(() => undefined));
+  } catch {
+    void task();
   }
-  for (const k of keys) out[k] = request.nextUrl.searchParams.get(k);
-  return out;
-}
+});
 
 type Handler = (request: NextRequest) => Promise<NextResponse>;
 

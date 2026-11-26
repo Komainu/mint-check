@@ -1,4 +1,4 @@
-# AIエージェントの店（x402）v0.17
+# AIエージェントの店（x402）v0.18
 
 x402で情報を1回ごとに売る店です。商品ごとに有料APIを持ち、料金所・カタログ（Bazaar）登録・OpenSea（ERC-8257）のマニフェストは店の共通部分が受け持ちます。
 企画・成績・判断の記録は Notion の「AIエージェントの店（x402）」にあります。
@@ -143,6 +143,14 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 - `NOTION_TOKEN` が空なら何もしません。
 
 ## 変更履歴
+
+### v0.18（2026-11-26）
+
+- Cloudflare Workers 版の入口を追加（`worker/index.ts`、`wrangler.toml`）。Vercel の Hobby プランは商用利用不可のため、無料の Workers へ移る準備。Hono と `@x402/hono` で、Vercel 版と同じ商品・料金所・売上記録・発見用ファイル（/SKILL.md、/llms.txt、/openapi.json、/.well-known/x402、/.well-known/ai-tool/<slug>.json）を出す。束の大きさは gzip で約448KB（無料プランの上限 3MB 以内）。
+- 環境変数は Workers の vars（公開してよい値: X402_NETWORK・PAY_TO・BASE_BUILDER_CODE）と secrets（CDP_API_KEY_ID・CDP_API_KEY_SECRET・BASE_RPC_URL・NOTION_TOKEN）。PUBLIC_ORIGIN が未設定なら、最初のリクエストの URL を店の URL にする。
+- 共通化: 店の URL は `publicOrigin()`（毎回読む）、入力の読み取りは `paid-route-core.ts`（Next に依存しない）、返事のあとの仕事は `background.ts`（Vercel は after、Workers は waitUntil）。料金所は `@x402/core/server` から作る。Vercel 版の動きは変わらない。
+- SKILL.md の Seller Check の例は、この店自身の窓口の URL を毎回作る（置き場所が変わっても古い URL を指さない）。
+- テスト `scripts/worker-test.ts` を追加（Workers 版の入口を外部に繋がずに確かめる）。
 
 ### v0.17（2026-11-25）
 

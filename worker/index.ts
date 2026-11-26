@@ -1,0 +1,159 @@
+/**
+ * Cloudflare Workers 版の店の入口（2026-11-26〜）。Vercel（Next.js の app/）と同じ商品・同じ料金所を、
+ * Hono と @x402/hono で出す。商品の中身・料金所・売上記録・発見用ファイルは lib/ をそのまま使う。
+ *
+ * 環境変数は Workers の vars / secrets から process.env に入る（nodejs_compat）。
+ * PUBLIC_ORIGIN が未設定なら、最初のリクエストの URL（https://<name>.<account>.workers.dev）を使う。
+ */
+import { Hono, type Context, type ExecutionContext, type MiddlewareHandler } from "hono";
+import { paymentMiddleware } from "@x402/hono";
+import { AsyncLocalStorage } from "node:async_hooks";
+import pkg from "../package.json";
+import { PRODUCTS, findProduct } from "../lib/products";
+import { makeClient } from "../lib/products/mint-check/checks";
+import { buildManifest, buildRoutes, manifestPath, priceToBaseUnits, publicOrigin } from "../lib/shop/catalog";
+import { buildOpenApi, buildSkillMd, buildWellKnownX402 } from "../lib/shop/discovery";
+import { sharedResourceServer } from "../lib/shop/payment";
+import { readInput } from "../lib/shop/paid-route-core";
+import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "../lib/shop/query-log";
+import { TTL_BY_SLUG, cacheKey, cached } from "../lib/shop/result-cache";
+import { getBuilderCode } from "../lib/shop/builder-code";
+import { setBackgroundRunner } from "../lib/shop/background";
+import { productPath, type Product } from "../lib/shop/types";
+
+// 返事のあとの仕事（売上記録）は、そのリクエストの waitUntil で最後まで走らせる
+const requestCtx = new AsyncLocalStorage<ExecutionContext>();
+setBackgroundRunner(task => {
+  const p = task().catch(e => console.error("[background]", String(e)));
+  requestCtx.getStore()?.waitUntil(p);
+});
+
+const app = new Hono();
+
+app.use("*", async (c, next) => {
+  if (!process.env.PUBLIC_ORIGIN) process.env.PUBLIC_ORIGIN = new URL(c.req.url).origin;
+  let ctx: ExecutionContext | undefined;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    ctx = undefined; // テストなど、実行コンテキストがないとき
+  }
+  return ctx ? requestCtx.run(ctx, next) : next();
+});
+
+const PUBLIC_HEADERS = { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" };
+
+app.get("/", c =>
+  c.text(
+    [
+      "AI Agent Shop — pay-per-call on-chain checks for AI agents on Base (x402, USDC, no API key).",
+      "",
+      `Agent guide: ${publicOrigin()}/SKILL.md`,
+      `Catalog: ${publicOrigin()}/openapi.json`,
+      ...PRODUCTS.map(p => `- ${p.serviceName} (${p.price()}): ${publicOrigin()}${productPath(p)}`),
+    ].join("\n"),
+  ),
+);
+
+app.get("/api/health", async c => {
+  const started = Date.now();
+  let blockNumber: string | null = null;
+  try {
+    blockNumber = (await makeClient(process.env.BASE_RPC_URL).getBlockNumber()).toString();
+  } catch {
+    blockNumber = null;
+  }
+  let host = "public default (no BASE_RPC_URL)";
+  if (process.env.BASE_RPC_URL) {
+    try {
+      host = new URL(process.env.BASE_RPC_URL).hostname;
+    } catch {
+      host = "invalid BASE_RPC_URL";
+    }
+  }
+  return c.json(
+    {
+      ok: blockNumber !== null,
+      version: pkg.version,
+      host: "cloudflare-workers",
+      builderCode: getBuilderCode() ?? (process.env.BASE_BUILDER_CODE ? "invalid" : "unset"),
+      rpc: { base: host, blockNumber, latencyMs: Date.now() - started },
+    },
+    blockNumber !== null ? 200 : 503,
+    { "cache-control": "no-store" },
+  );
+});
+
+app.get("/api/products", c =>
+  c.json({
+    shop: "AI agent shop (x402)",
+    products: PRODUCTS.map(p => ({
+      name: p.serviceName,
+      slug: p.slug,
+      description: p.description,
+      tags: p.tags,
+      endpoint: `${publicOrigin()}${productPath(p)}`,
+      priceUsdcBaseUnits: priceToBaseUnits(p.price()),
+      manifest: `${publicOrigin()}${manifestPath(p)}`,
+    })),
+  }),
+);
+
+function manifest(c: Context, slug: string) {
+  const product = findProduct(slug);
+  if (!product) return c.json({ error: "Unknown tool." }, 404);
+  try {
+    return c.json(buildManifest(product), 200, { "Cache-Control": "public, max-age=300" });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+}
+app.get("/api/manifest/:slug", c => manifest(c, c.req.param("slug")));
+// OpenSea（ERC-8257）の決まった場所 /.well-known/ai-tool/<slug>.json
+app.get("/.well-known/ai-tool/:file", c => manifest(c, c.req.param("file").replace(/\.json$/, "")));
+
+for (const path of ["/openapi.json", "/api/discovery/openapi"])
+  app.get(path, c => c.json(buildOpenApi(PRODUCTS, pkg.version), 200, PUBLIC_HEADERS));
+for (const path of ["/.well-known/x402", "/api/discovery/well-known"])
+  app.get(path, c => c.json(buildWellKnownX402(PRODUCTS), 200, PUBLIC_HEADERS));
+for (const path of ["/SKILL.md", "/llms.txt", "/api/discovery/skill"])
+  app.get(path, c =>
+    c.body(buildSkillMd(PRODUCTS), 200, { ...PUBLIC_HEADERS, "content-type": "text/markdown; charset=utf-8" }),
+  );
+
+/** 商品1つ分の有料窓口。料金所（x402）を通った呼び出しだけ product.run まで届く */
+function mountProduct(product: Product) {
+  const path = productPath(product);
+  const keys = Object.keys(product.bazaar.inputSchema.properties);
+  // 料金所は最初の呼び出しで組み立てる（環境変数が入ってから）
+  let gate: MiddlewareHandler | null = null;
+  app.use(path, async (c, next) => {
+    if (!gate) {
+      try {
+        gate = paymentMiddleware(buildRoutes(product), sharedResourceServer());
+      } catch (e) {
+        return c.json({ error: (e as Error).message }, 500);
+      }
+    }
+    return gate(c, next);
+  });
+  const handler = async (c: Context) => {
+    const input = await readInput(c.req.raw, keys);
+    if ("error" in input) return c.json({ error: input.error }, 400);
+    rememberTarget(
+      nonceFromPaymentHeader(c.req.header("payment-signature") ?? c.req.header("x-payment") ?? null),
+      describeTarget(input),
+    );
+    const { result, hit } = await cached(cacheKey(product.slug, input), () => product.run(input), {
+      ttlMs: TTL_BY_SLUG[product.slug],
+    });
+    return c.json(result.body as object, result.status as 200, { "x-cache": hit ? "HIT" : "MISS" });
+  };
+  app.get(path, handler);
+  app.post(path, handler);
+}
+for (const p of PRODUCTS) mountProduct(p);
+
+app.notFound(c => c.json({ error: "Not found." }, 404));
+
+export default app;

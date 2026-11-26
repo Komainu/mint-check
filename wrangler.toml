@@ -1,0 +1,16 @@
+# Cloudflare Workers 版の店（2026-11-26〜）。Vercel 版（app/）と同じコードを worker/index.ts から出す。
+# 秘密の値（CDP_API_KEY_ID・CDP_API_KEY_SECRET・BASE_RPC_URL・NOTION_TOKEN）はダッシュボードの
+# Settings → Variables and Secrets に「Secret」として入れる。ここには書かない。
+name = "ai-agent-shop"
+main = "worker/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+X402_NETWORK = "eip155:8453"
+PAY_TO = "0xCBD946D0Dc0AD404939f5868D8d6EFEdaDA0F7e3"
+BASE_BUILDER_CODE = "bc_uzixj39i"
+
+[observability]
+enabled = true

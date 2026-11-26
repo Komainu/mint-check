@@ -13,7 +13,7 @@ import { isValidServiceName, sanitizeTags, bazaarResourceServerExtension } from 
 import { x402ResourceServer, x402HTTPResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { getPaymentSettings } from "../lib/shop/payment";
-import { buildManifest, buildRoutes, manifestPath, priceToBaseUnits, PUBLIC_ORIGIN, CREATOR_ADDRESS } from "../lib/shop/catalog";
+import { buildManifest, buildRoutes, manifestPath, priceToBaseUnits, publicOrigin, CREATOR_ADDRESS } from "../lib/shop/catalog";
 import { readInput } from "../lib/shop/paid-route";
 import { productPath, type Product } from "../lib/shop/types";
 import { PRODUCTS, findProduct } from "../lib/products";
@@ -122,7 +122,7 @@ async function gate(product: Product, method: "GET" | "POST", input?: Record<str
     const m = withEnv(PROD_ENV, () => buildManifest(p));
     const v = validateManifest(m);
     expect("マニフェストが OpenSea 公式の検証に通る", v.success === true);
-    expect("マニフェストとAPIが同じ起点", new URL(m.endpoint).origin === new URL(PUBLIC_ORIGIN + manifestPath(p)).origin);
+    expect("マニフェストとAPIが同じ起点", new URL(m.endpoint).origin === new URL(publicOrigin() + manifestPath(p)).origin);
     expect("creatorAddress が小文字", m.creatorAddress === CREATOR_ADDRESS && m.creatorAddress === m.creatorAddress.toLowerCase());
     expect("受取先は PAY_TO", m.pricing[0].recipient === `eip155:8453:${PAY.toLowerCase()}`);
 

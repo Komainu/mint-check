@@ -10,7 +10,7 @@
  *   NOTION_SALES_DATA_SOURCE_ID   売上記録の data source ID（未設定なら下の既定値）
  *   OWNER_ADDRESS                 運営者自身の購入アドレス（区分を「運営者」にする。未設定なら既定値）
  */
-import { after } from "next/server";
+import { runInBackground } from "./background";
 import type { SettleResultContext } from "@x402/core/server";
 import { PRODUCTS } from "@/lib/products";
 import { productPath } from "./types";
@@ -147,13 +147,8 @@ export function attachSalesLog(server: { onAfterSettle: (hook: (ctx: SettleResul
     try {
       const sale = saleFromSettlement(ctx);
       if (!sale || !process.env.NOTION_TOKEN) return;
-      try {
-        // 客への返事を送ったあとで書く
-        after(() => writeSale(sale).then(() => undefined));
-      } catch {
-        // リクエストの外（テストなど）では after が使えないので、待たずに書く
-        void writeSale(sale);
-      }
+      // 客への返事を送ったあとで書く（Vercel は after、Cloudflare は waitUntil）
+      runInBackground(() => writeSale(sale));
     } catch (e) {
       console.error("[sales-log]", JSON.stringify({ error: String(e) }));
     }

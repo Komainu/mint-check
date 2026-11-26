@@ -3,8 +3,7 @@
  * 環境変数だけで「練習用（Base Sepolia）」と「本番（Base）」、
  * 「練習用ファシリテーター」と「Coinbase（CDP）のファシリテーター」を切り替えられる。
  */
-import { x402ResourceServer } from "@x402/next";
-import { HTTPFacilitatorClient } from "@x402/core/server";
+import { HTTPFacilitatorClient, x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { bazaarResourceServerExtension } from "@x402/extensions/bazaar";
 import { builderCodeResourceServerExtension } from "@x402/extensions/builder-code";

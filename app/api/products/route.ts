@@ -3,7 +3,7 @@
  */
 import { NextResponse } from "next/server";
 import { PRODUCTS } from "@/lib/products";
-import { PUBLIC_ORIGIN, manifestPath, priceToBaseUnits } from "@/lib/shop/catalog";
+import { publicOrigin, manifestPath, priceToBaseUnits } from "@/lib/shop/catalog";
 import { productPath } from "@/lib/shop/types";
 
 export const dynamic = "force-dynamic";
@@ -16,9 +16,9 @@ export async function GET(): Promise<NextResponse> {
       slug: p.slug,
       description: p.description,
       tags: p.tags,
-      endpoint: `${PUBLIC_ORIGIN}${productPath(p)}`,
+      endpoint: `${publicOrigin()}${productPath(p)}`,
       priceUsdcBaseUnits: priceToBaseUnits(p.price()),
-      manifest: `${PUBLIC_ORIGIN}${manifestPath(p)}`,
+      manifest: `${publicOrigin()}${manifestPath(p)}`,
     })),
   });
 }

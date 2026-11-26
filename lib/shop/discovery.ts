@@ -6,7 +6,7 @@
  */
 import type { Product } from "./types";
 import { productPath } from "./types";
-import { PUBLIC_ORIGIN, manifestPath } from "./catalog";
+import { publicOrigin, manifestPath } from "./catalog";
 
 /** "$0.02" → "0.02" */
 export function priceToUsdString(price: string): string {
@@ -52,7 +52,7 @@ function operation(p: Product, method: "get" | "post") {
       protocols: ["x402"],
       price: { mode: "fixed", currency: "USD", amount: priceToUsdString(p.price()) },
     },
-    "x-erc8257-manifest": `${PUBLIC_ORIGIN}${manifestPath(p)}`,
+    "x-erc8257-manifest": `${publicOrigin()}${manifestPath(p)}`,
     responses: {
       "200": {
         description: "Check result (JSON).",
@@ -74,7 +74,7 @@ export function buildOpenApi(products: readonly Product[], version: string) {
       description:
         "Pay-per-call on-chain checks for agents on Base, paid in USDC via x402. Facts only; not audits or financial advice.",
     },
-    servers: [{ url: PUBLIC_ORIGIN }],
+    servers: [{ url: publicOrigin() }],
     paths: Object.fromEntries(products.map(p => [productPath(p), { get: operation(p, "get"), post: operation(p, "post") }])),
   };
 }
@@ -82,7 +82,7 @@ export function buildOpenApi(products: readonly Product[], version: string) {
 export function buildWellKnownX402(products: readonly Product[]) {
   return {
     version: 1,
-    resources: products.map(p => `${PUBLIC_ORIGIN}${productPath(p)}`),
+    resources: products.map(p => `${publicOrigin()}${productPath(p)}`),
   };
 }
 
@@ -91,12 +91,14 @@ export function buildWellKnownX402(products: readonly Product[]) {
  * PRODUCTS から作るので、商品を足せば自動で載る。
  */
 /** 説明文（マニフェストで固定）のあとに足す、SKILL.md だけの補足と入力例 */
-const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, string> }> = {
+const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, string> | (() => Record<string, string>) }> = {
   "mint-check": {
     note: "Also returns holder concentration from an NFT indexer (`mint.holderConcentration`: holder count, top-1 and top-10 share, top holders marked owner/deployer) with flags `TOP_HOLDER_LARGE_SHARE` and `TOP10_HOLD_MAJORITY`.",
     example: { address: "0x9e7a06c281355f60570e47a12650c89fe1d36ff3" },
   },
   "x402-seller-check": {
+    // 例はこの店自身の窓口（置き場所が変わっても正しい URL になるように毎回作る）
+    example: () => ({ url: `${publicOrigin()}/api/mint-check`, method: "GET" }),
     note: "Use it as a pre-flight before your agent pays an x402 seller it has not used before: it shows the real price in USD, who receives the money (payTo: EOA, EIP-7702 or contract) and whether the payment would fail. It also looks the endpoint up in the CDP Bazaar (`bazaarListing`): listed or not, whether the listing's price, network and payTo match the live 402, and 30-day calls and payers. Sellers: use it to see whether your endpoint is actually in the catalog.",
   },
   "tokenized-stock-check": {
@@ -120,7 +122,7 @@ export function buildSkillMd(products: Product[]): string {
     "- Protocol: x402 v2, scheme `exact`, USDC on Base (eip155:8453). No account, no API key.",
     "- Call the endpoint without payment, read the `PAYMENT-REQUIRED` header (402), sign, and retry with `PAYMENT-SIGNATURE`. Any x402 client works (for example `@x402/fetch`, Coinbase agentic wallet / Base MCP `initiate_x402_request`).",
     "- You are charged only for a 2xx answer. Invalid input returns 400 and is not charged.",
-    `- Machine-readable list: ${PUBLIC_ORIGIN}/openapi.json`,
+    `- Machine-readable list: ${publicOrigin()}/openapi.json`,
     "",
     "## Tools",
     "",
@@ -130,7 +132,7 @@ export function buildSkillMd(products: Product[]): string {
     const req = new Set(p.bazaar.inputSchema.required ?? []);
     const extra = SKILL_EXTRAS[p.slug] ?? {};
     const example = new URLSearchParams(
-      extra.example ?? Object.fromEntries(Object.entries(p.bazaar.inputExample).map(([k, v]) => [k, String(v)])),
+      (typeof extra.example === "function" ? extra.example() : extra.example) ?? Object.fromEntries(Object.entries(p.bazaar.inputExample).map(([k, v]) => [k, String(v)])),
     ).toString();
     lines.push(
       `### ${p.serviceName} (${p.price()} per call)`,
@@ -138,7 +140,7 @@ export function buildSkillMd(products: Product[]): string {
       p.description,
       ...(extra.note ? ["", extra.note] : []),
       "",
-      `- \`GET ${PUBLIC_ORIGIN}${productPath(p)}?${example}\` (or \`POST\` with the same fields as JSON)`,
+      `- \`GET ${publicOrigin()}${productPath(p)}?${example}\` (or \`POST\` with the same fields as JSON)`,
       ...Object.entries(props).map(
         ([k, s]) => `- \`${k}\`${req.has(k) ? " (required)" : " (optional)"}: ${s.description ?? ""}`,
       ),

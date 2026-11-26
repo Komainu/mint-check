@@ -12,7 +12,13 @@ import { getPaymentSettings } from "./payment";
 import { productPath, type Product } from "./types";
 
 /** 公開URLの起点。マニフェストとAPIは同じ起点で配信する必要がある */
-export const PUBLIC_ORIGIN = process.env.PUBLIC_ORIGIN || "https://mint-check.vercel.app";
+/**
+ * 店の公開 URL。環境変数 PUBLIC_ORIGIN、なければ Vercel 時代の URL。
+ * Cloudflare Workers では、未設定ならリクエストの URL から決める（worker/index.ts）。毎回読むので後から設定しても効く。
+ */
+export function publicOrigin(): string {
+  return (process.env.PUBLIC_ORIGIN || "https://mint-check.vercel.app").replace(/\/+$/, "");
+}
 
 /** OpenSea への登録に使うウォレット（Base Account）。オンチェーンの creator と一致させる。小文字必須 */
 export const CREATOR_ADDRESS = (
@@ -78,7 +84,7 @@ export function buildManifest(product: Product) {
     name: product.serviceName,
     description: product.description,
     version: product.manifest.version,
-    endpoint: `${PUBLIC_ORIGIN}${productPath(product)}`,
+    endpoint: `${publicOrigin()}${productPath(product)}`,
     tags: product.tags,
     inputs: product.manifest.inputs,
     outputs: product.manifest.outputs,
