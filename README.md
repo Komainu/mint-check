@@ -1,4 +1,4 @@
-# AIエージェントの店（x402）v0.18
+# AIエージェントの店（x402）v0.18.1
 
 x402で情報を1回ごとに売る店です。商品ごとに有料APIを持ち、料金所・カタログ（Bazaar）登録・OpenSea（ERC-8257）のマニフェストは店の共通部分が受け持ちます。
 企画・成績・判断の記録は Notion の「AIエージェントの店（x402）」にあります。
@@ -143,6 +143,13 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 - `NOTION_TOKEN` が空なら何もしません。
 
 ## 変更履歴
+
+### v0.18.1（2026-11-28）
+
+- 店の本番を Cloudflare Workers（`https://mint-check.xakahiro.workers.dev`）に移した。11/28 の運営者の試し買いで、支払い・点検・売上記録・Builder Code の記録（取引データに `a=bc_uzixj39i`、`w=cdp_facil1`）を確認。Bazaar には新しい URL の Mint Check が載った。
+- OpenSea（ERC-8257）の記録を新しい URL に更新（ツール933・945・946、tx 0x7a693805…1b2a）。新しいハッシュ: 933 `0x6a086f63…b50d`、945 `0x72a5e09e…4f8b`、946 `0x2c10f666…e97d`。
+- 店の URL の既定値（`PUBLIC_ORIGIN` 未設定のとき）を Workers の URL に変更。Seller Check の Bazaar の入力例と、点検時に名乗る user-agent も新しい URL に。ゴールデンテストの基準（`scripts/fixtures/mint-check-v0.5.json`）の manifest とハッシュを、更新後の登録内容に差し替え。
+- Vercel 版（mint-check.vercel.app）は掲載先の切り替えが終わるまで動かしたままにする。
 
 ### v0.18（2026-11-26）
 

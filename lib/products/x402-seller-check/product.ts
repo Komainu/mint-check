@@ -17,7 +17,7 @@ export const x402SellerCheck: Product = {
   price: () => process.env.SELLER_CHECK_PRICE || "$0.01",
 
   bazaar: {
-    inputExample: { url: "https://mint-check.vercel.app/api/mint-check", method: "GET" },
+    inputExample: { url: "https://mint-check.xakahiro.workers.dev/api/mint-check", method: "GET" },
     inputSchema: {
       properties: {
         url: {

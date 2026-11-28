@@ -100,7 +100,7 @@ export const httpsProber: Prober = (url, method) =>
         lookup: guardedLookup,
         timeout: TIMEOUT_MS,
         headers: {
-          "user-agent": "x402-seller-check/0.1 (+https://mint-check.vercel.app)",
+          "user-agent": "x402-seller-check/0.1 (+https://mint-check.xakahiro.workers.dev)",
           accept: "application/json",
           ...(body ? { "content-type": "application/json", "content-length": String(body.length) } : {}),
         },
