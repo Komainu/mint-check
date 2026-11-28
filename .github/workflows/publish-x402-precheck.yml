@@ -1,0 +1,29 @@
+# x402-precheck を npm に公開する。タグ precheck-v<版> を GitHub に上げたときだけ動く。
+# 必要なもの: リポジトリの Settings → Secrets and variables → Actions に NPM_TOKEN（npm の Automation / 公開用トークン）
+name: publish x402-precheck
+on:
+  push:
+    tags: ["precheck-v*"]
+permissions:
+  contents: read
+  id-token: write # npm provenance（どのコードから作ったかの証明）
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npx tsx packages/x402-precheck/test/precheck-test.ts
+      - name: build and check the tag matches the package version
+        working-directory: packages/x402-precheck
+        run: |
+          npx tsc -p tsconfig.json
+          test "precheck-v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}"
+      - run: npm publish --provenance --access public
+        working-directory: packages/x402-precheck
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -144,6 +144,11 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### x402-precheck 0.1.0（2026-11-28、未公開）
+
+- `packages/x402-precheck`: x402 の買い手向けの無料の部品。`client.onBeforePaymentCreation(x402Precheck({ paidFetch }))` で登録すると、知らない売り手に初めて払う前に x402 Seller Check（$0.01）を1回呼ぶ。止めるのは「払っても失敗する・お金を失う」ときだけ（受取先が不正・ゼロアドレス、EIP-712 の不一致、説明文が CDP の 500 文字超）。ほかは `onReport` に渡して支払いを続ける。同じ売り手は24時間に1回、点検サービスが答えなければ既定では払う、点検サービス自身への支払いは点検しない（無限ループ防止）、同時に払おうとしても点検は1回。テスト `packages/x402-precheck/test/precheck-test.ts`（20項目）。
+- npm への公開は GitHub Actions（`.github/workflows/publish-x402-precheck.yml`）。タグ `precheck-v<版>` を上げると、テスト→ビルド→公開。npm のトークンは GitHub の Secrets（`NPM_TOKEN`）にだけ置く。
+
 ### v0.18.3（2026-11-28）
 
 - 不具合修正: Workers 版の x402 Seller Check が、どの窓口に対しても「届かない（502、課金なし）」になっていた。点検の送り方（`httpsProber`）が Node の https と DNS の差し込み（内部アドレス対策）を使っており、Workers では動かないため。Workers の上では標準の fetch で送る `makeFetchProber`（`probe-fetch.ts`）を使う。URL の検査（https・443・資格情報なし・内部アドレス不可）は共通。リダイレクトは追わない、本文は 64KB・8秒まで。`wrangler.toml` に `global_fetch_strictly_public` を足し、他の *.workers.dev の窓口にも公開ネット経由で届くようにした。11/28 の運営者の試し買い（相手は zakery585 の窓口）で見つかった。テスト `scripts/probe-fetch-test.ts`。Vercel 版は従来どおり。
