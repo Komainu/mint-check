@@ -4,7 +4,7 @@
 name = "mint-check"  # Cloudflare 側のプロジェクト名と合わせる（URL: mint-check.xakahiro.workers.dev）
 main = "worker/index.ts"
 compatibility_date = "2026-11-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]  # 他の *.workers.dev も公開ネット経由で呼べるように（Seller Check）
 workers_dev = true
 
 [vars]

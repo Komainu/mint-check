@@ -1,4 +1,4 @@
-# AIエージェントの店（x402）v0.18.2
+# AIエージェントの店（x402）v0.18.3
 
 x402で情報を1回ごとに売る店です。商品ごとに有料APIを持ち、料金所・カタログ（Bazaar）登録・OpenSea（ERC-8257）のマニフェストは店の共通部分が受け持ちます。
 企画・成績・判断の記録は Notion の「AIエージェントの店（x402）」にあります。
@@ -143,6 +143,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 - `NOTION_TOKEN` が空なら何もしません。
 
 ## 変更履歴
+
+### v0.18.3（2026-11-28）
+
+- 不具合修正: Workers 版の x402 Seller Check が、どの窓口に対しても「届かない（502、課金なし）」になっていた。点検の送り方（`httpsProber`）が Node の https と DNS の差し込み（内部アドレス対策）を使っており、Workers では動かないため。Workers の上では標準の fetch で送る `makeFetchProber`（`probe-fetch.ts`）を使う。URL の検査（https・443・資格情報なし・内部アドレス不可）は共通。リダイレクトは追わない、本文は 64KB・8秒まで。`wrangler.toml` に `global_fetch_strictly_public` を足し、他の *.workers.dev の窓口にも公開ネット経由で届くようにした。11/28 の運営者の試し買い（相手は zakery585 の窓口）で見つかった。テスト `scripts/probe-fetch-test.ts`。Vercel 版は従来どおり。
 
 ### v0.18.1（2026-11-28）
 
