@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  id-token: write # npm provenance と Trusted Publishing に必要
+  id-token: write # Trusted Publishing に必要（provenance は公開リポジトリでしか使えないので付けない）
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -36,7 +36,7 @@ jobs:
         run: npx tsc -p tsconfig.json
       - if: steps.ver.outputs.exists == 'false'
         working-directory: packages/x402-precheck
-        run: npm publish --provenance --access public
+        run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - if: steps.ver.outputs.exists == 'true'

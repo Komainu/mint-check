@@ -5,15 +5,32 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist", "README.md"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "tsx test/precheck-test.ts"
   },
-  "peerDependencies": { "@x402/core": ">=2.0.0" },
-  "keywords": ["x402", "agent", "payments", "base", "usdc", "precheck", "safety"],
+  "peerDependencies": {
+    "@x402/core": ">=2.0.0"
+  },
+  "keywords": [
+    "x402",
+    "agent",
+    "payments",
+    "base",
+    "usdc",
+    "precheck",
+    "safety"
+  ],
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/Komainu/mint-check", "directory": "packages/x402-precheck" },
   "homepage": "https://mint-check.xakahiro.workers.dev/SKILL.md"
 }
