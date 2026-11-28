@@ -20,6 +20,7 @@ import { TTL_BY_SLUG, cacheKey, cached } from "../lib/shop/result-cache";
 import { getBuilderCode } from "../lib/shop/builder-code";
 import { setBackgroundRunner } from "../lib/shop/background";
 import { productPath, type Product } from "../lib/shop/types";
+import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
 
 // 返事のあとの仕事（売上記録）は、そのリクエストの waitUntil で最後まで走らせる
 const requestCtx = new AsyncLocalStorage<ExecutionContext>();
@@ -54,6 +55,10 @@ app.get("/", c =>
     ].join("\n"),
   ),
 );
+
+const FAVICON = Uint8Array.from(atob(FAVICON_PNG_BASE64), ch => ch.charCodeAt(0));
+for (const path of ["/favicon.ico", "/favicon.png"])
+  app.get(path, c => c.body(FAVICON, 200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }));
 
 app.get("/api/health", async c => {
   const started = Date.now();

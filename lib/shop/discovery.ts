@@ -8,6 +8,9 @@ import type { Product } from "./types";
 import { productPath } from "./types";
 import { publicOrigin, manifestPath } from "./catalog";
 
+/** 店の連絡先（SKILL.md と openapi.json に載せる） */
+export const CONTACT_EMAIL = "gemini322795@gmail.com";
+
 /** "$0.02" → "0.02" */
 export function priceToUsdString(price: string): string {
   const s = price.trim().replace(/^\$/, "");
@@ -73,6 +76,8 @@ export function buildOpenApi(products: readonly Product[], version: string) {
       version,
       description:
         "Pay-per-call on-chain checks for agents on Base, paid in USDC via x402. Facts only; not audits or financial advice.",
+      // x402scan などが持ち主の確認と連絡に使う
+      contact: { name: "AI Agent Shop", email: CONTACT_EMAIL },
     },
     servers: [{ url: publicOrigin() }],
     paths: Object.fromEntries(products.map(p => [productPath(p), { get: operation(p, "get"), post: operation(p, "post") }])),
@@ -147,6 +152,6 @@ export function buildSkillMd(products: Product[]): string {
       "",
     );
   }
-  lines.push("## Contact", "", "gemini322795@gmail.com", "");
+  lines.push("## Contact", "", CONTACT_EMAIL, "");
   return lines.join("\n");
 }

@@ -36,6 +36,11 @@ async function main() {
   expect("マニフェスト（ERC-8257 の場所）", m.status === 200 && mj.endpoint === `${ORIGIN}/api/mint-check`);
   expect("知らない道具は 404", (await get("/.well-known/ai-tool/nope.json")).status === 404);
 
+  const fav = await get("/favicon.ico");
+  const favBytes = new Uint8Array(await fav.arrayBuffer());
+  expect("favicon は PNG", fav.status === 200 && fav.headers.get("content-type") === "image/png" && favBytes[1] === 0x50 && favBytes[2] === 0x4e);
+  expect("openapi に連絡先", oa.info?.contact?.email?.includes("@") === true);
+
   const pr = (await (await get("/api/products")).json()) as any;
   expect("商品一覧に3つ", pr.products.length === 3);
   expect("知らない場所は 404", (await get("/nope")).status === 404);
