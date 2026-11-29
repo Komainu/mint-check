@@ -1,7 +1,8 @@
 # x402-precheck を npm に公開する。
 # main に packages/x402-precheck の変更が入ったとき（または Actions 画面の「Run workflow」で）動き、
 # package.json の版がまだ npm に無いときだけ公開する（同じ版は二度出さない）。
-# 必要なもの: リポジトリの Secrets に NPM_TOKEN（初回のみ）。Trusted Publishing に切り替えた後は不要。
+# 公開は npm の Trusted Publishing（GitHub の OIDC。鍵なし）。npm 側で Komainu/mint-check と
+# このファイル名を「信頼する公開元」に登録してある（2026-11-29〜）。0.1.0 だけは初回のためトークンで公開した。
 name: publish x402-precheck
 on:
   push:
@@ -28,6 +29,8 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           if npm view "x402-precheck@$V" version >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.ver.outputs.exists == 'false'
+        run: npm install -g npm@latest # Trusted Publishing には npm 11.5.1 以上が必要
+      - if: steps.ver.outputs.exists == 'false'
         run: npm ci
       - if: steps.ver.outputs.exists == 'false'
         run: npx tsx packages/x402-precheck/test/precheck-test.ts
@@ -37,7 +40,5 @@ jobs:
       - if: steps.ver.outputs.exists == 'false'
         working-directory: packages/x402-precheck
         run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - if: steps.ver.outputs.exists == 'true'
         run: echo "x402-precheck@${{ steps.ver.outputs.version }} is already on npm; nothing to publish."

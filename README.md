@@ -144,10 +144,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
-### x402-precheck 0.1.0（2026-11-28、未公開）
+### x402-precheck 0.1.0（2026-11-29 npm で公開）
 
 - `packages/x402-precheck`: x402 の買い手向けの無料の部品。`client.onBeforePaymentCreation(x402Precheck({ paidFetch }))` で登録すると、知らない売り手に初めて払う前に x402 Seller Check（$0.01）を1回呼ぶ。止めるのは「払っても失敗する・お金を失う」ときだけ（受取先が不正・ゼロアドレス、EIP-712 の不一致、説明文が CDP の 500 文字超）。ほかは `onReport` に渡して支払いを続ける。同じ売り手は24時間に1回、点検サービスが答えなければ既定では払う、点検サービス自身への支払いは点検しない（無限ループ防止）、同時に払おうとしても点検は1回。テスト `packages/x402-precheck/test/precheck-test.ts`（20項目）。
-- npm への公開は GitHub Actions（`.github/workflows/publish-x402-precheck.yml`）。main に部品の変更が入ると（または手動の Run workflow で）、その版がまだ npm に無いときだけテスト→ビルド→公開。npm のトークンは GitHub の Secrets（`NPM_TOKEN`）にだけ置く。
+- npm への公開は GitHub Actions（`.github/workflows/publish-x402-precheck.yml`）。main に部品の変更が入ると（または手動の Run workflow で）、その版がまだ npm に無いときだけテスト→ビルド→公開。初回の 0.1.0 だけは期限7日のトークン（GitHub の Secrets）で出し、npm の「Staged Packages」で運営者が承認して公開。以後は Trusted Publishing（鍵なし）に切り替え。npm に残る `0.0.0-stage` は承認待ちのあいだの仮の版。
 
 ### v0.18.3（2026-11-28）
 
