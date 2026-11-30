@@ -1,6 +1,6 @@
 /** x402-precheck のテスト（偽の paidFetch で。外部には繋がない） */
 import { x402Client } from "@x402/core/client";
-import { x402Precheck, builtInDecision, DEFAULT_CHECK_URL, type SellerReport, type PrecheckEvent } from "../src/index";
+import { x402Precheck, builtInDecision, localDecision, OFFICIAL_USDC, DEFAULT_CHECK_URL, type SellerReport, type PrecheckEvent } from "../src/index";
 
 let failed = 0;
 const expect = (name: string, ok: boolean) => {
@@ -96,6 +96,23 @@ async function main() {
   const par = x402Precheck({ paidFetch: slow });
   await Promise.all([1, 2, 3].map(() => par({ paymentRequired: pr(), selectedRequirements: selected })));
   expect("同時に3回払おうとしても点検は1回", n === 1);
+
+  console.log("\n## 無料のローカル点検（0.2.0）");
+  const FAKE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA0291f";
+  const fakeSel = { ...selected, asset: FAKE };
+  expect("本物の USDC なら通す", localDecision(selected).abort === false);
+  expect("偽の（似せた）USDC は止める", localDecision(fakeSel).abort === true);
+  expect("大文字小文字は区別しない", localDecision({ ...selected, asset: selected.asset.toLowerCase() }).abort === false);
+  expect("allowedAssets に入れた トークンは通す", localDecision(fakeSel, { allowedAssets: [FAKE.toUpperCase().replace("0X", "0x")] }).abort === false);
+  expect("assetPolicy: any なら資産は見ない", localDecision(fakeSel, { assetPolicy: "any" }).abort === false);
+  expect("知らないネットワークは止めて理由を言う", (() => { const d = localDecision({ ...selected, network: "eip155:999999" }); return d.abort === true && d.reason.includes("allowedAssets"); })());
+  expect("Base と Base Sepolia の公式 USDC を持っている", !!OFFICIAL_USDC["eip155:8453"] && !!OFFICIAL_USDC["eip155:84532"]);
+  const free = fakeFetch(goodReport);
+  const ev2: PrecheckEvent[] = [];
+  const blocked = await x402Precheck({ paidFetch: free.f, trusted: ["seller.example"], onReport: e => ev2.push(e) })({ paymentRequired: pr(), selectedRequirements: fakeSel });
+  expect("偽 USDC は信頼済みの相手でも止め、有料の点検は呼ばない", !!blocked && blocked.abort === true && free.calls.length === 0 && ev2[0]?.type === "blocked_locally");
+  const zero = await x402Precheck({ paidFetch: free.f })({ paymentRequired: pr(), selectedRequirements: { ...selected, payTo: "0x" + "0".repeat(40) } });
+  expect("ゼロアドレスへの支払いも無料で止める", !!zero && zero.abort === true && free.calls.length === 0);
 
   console.log("\n## x402Client に登録できる");
   const client = new x402Client();

@@ -144,6 +144,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### x402-precheck 0.2.0（2026-11-30）
+
+- 無料のローカル点検 `localDecision` を追加。通信なし・$0.01 なしで、すべての支払い（信頼済みの相手・点検サービス自身も含む）の前に走る。(1) 支払うトークンがそのネットワークの公式 USDC か（Base `0x8335…2913`、Base Sepolia、Ethereum、Arbitrum、OP、Polygon、Avalanche、Solana の表 `OFFICIAL_USDC`）。違えば止めて理由を返す。ほかのトークンを払うなら `allowedAssets`、見ないなら `assetPolicy: "any"`。(2) 受取先がゼロアドレスなら止める。止めたときは `onReport` に `blocked_locally` が届く。きっかけは 11/27 の Base の偽 USDC によるアドレス・ポイズニング（x402 Slack #show-and-tell の nev3r 氏の注意喚起、saos 氏の「署名前に asset が公式 USDC か確かめる」）。テスト 9 項目を追加（計 29 項目）。
+
 ### x402-precheck 0.1.0（2026-11-29 npm で公開）
 
 - `packages/x402-precheck`: x402 の買い手向けの無料の部品。`client.onBeforePaymentCreation(x402Precheck({ paidFetch }))` で登録すると、知らない売り手に初めて払う前に x402 Seller Check（$0.01）を1回呼ぶ。止めるのは「払っても失敗する・お金を失う」ときだけ（受取先が不正・ゼロアドレス、EIP-712 の不一致、説明文が CDP の 500 文字超）。ほかは `onReport` に渡して支払いを続ける。同じ売り手は24時間に1回、点検サービスが答えなければ既定では払う、点検サービス自身への支払いは点検しない（無限ループ防止）、同時に払おうとしても点検は1回。テスト `packages/x402-precheck/test/precheck-test.ts`（20項目）。

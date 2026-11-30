@@ -1,6 +1,6 @@
 {
   "name": "x402-precheck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Check an x402 seller before your agent pays it: one $0.01 Seller Check per new seller, blocks payments that would fail or lose money. Hook for @x402/core clients.",
   "type": "module",
   "main": "./dist/index.js",

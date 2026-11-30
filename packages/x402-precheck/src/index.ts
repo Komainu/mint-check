@@ -9,8 +9,54 @@
  *   - the description is over the CDP facilitator's 500-character limit (CDP rejects the payment)
  * Everything else is passed to `onReport` and the payment goes ahead. If the check service cannot be
  * reached, the payment goes ahead by default (`onUnavailable: "allow"`).
+ *
+ * Before any of that, two free local checks run on every payment (no network call, trusted sellers included):
+ *   - the asset must be the official USDC for that network (fake look-alike tokens are being used for
+ *     address poisoning on Base); allow other tokens with `allowedAssets`, or turn this off with `assetPolicy: "any"`
+ *   - payTo must not be the zero address
  */
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";
+
+/** Official (native, Circle-issued) USDC per CAIP-2 network. */
+export const OFFICIAL_USDC: Record<string, string> = {
+  "eip155:8453": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", // Base
+  "eip155:84532": "0x036CbD53842c5426634e7929541eC2318f3dCF7e", // Base Sepolia
+  "eip155:1": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", // Ethereum
+  "eip155:42161": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", // Arbitrum One
+  "eip155:10": "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85", // OP Mainnet
+  "eip155:137": "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359", // Polygon PoS
+  "eip155:43114": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E", // Avalanche C-Chain
+  "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // Solana
+};
+
+/**
+ * Free local check, no network: is this payment in a token we accept, to a non-zero payee?
+ * Returns an abort decision, or { abort: false }.
+ */
+export function localDecision(
+  selected: PaymentRequirements,
+  opts: { assetPolicy?: "official-usdc" | "any"; allowedAssets?: string[] } = {},
+): PrecheckDecision {
+  if (/^0x0{40}$/i.test(String(selected.payTo))) return { abort: true, reason: "x402-precheck: payTo is the zero address." };
+  if ((opts.assetPolicy ?? "official-usdc") === "any") return { abort: false };
+  const asset = String(selected.asset ?? "");
+  const allowed = new Set((opts.allowedAssets ?? []).map(a => a.toLowerCase()));
+  if (allowed.has(asset.toLowerCase())) return { abort: false };
+  const official = OFFICIAL_USDC[selected.network];
+  if (!official) {
+    return {
+      abort: true,
+      reason: `x402-precheck: no official USDC is known for network ${selected.network}; add the token to allowedAssets to pay it.`,
+    };
+  }
+  if (official.toLowerCase() !== asset.toLowerCase()) {
+    return {
+      abort: true,
+      reason: `x402-precheck: asset ${asset} is not the official USDC on ${selected.network} (${official}). Look-alike tokens are used for address poisoning; add it to allowedAssets only if you mean to pay in it.`,
+    };
+  }
+  return { abort: false };
+}
 
 export const DEFAULT_CHECK_URL = "https://mint-check.xakahiro.workers.dev/api/x402-seller-check";
 
@@ -39,6 +85,7 @@ export type PrecheckDecision = { abort: true; reason: string } | { abort: false 
 export type PrecheckEvent =
   | { type: "checked"; resource: string; payTo: string; report: SellerReport; decision: PrecheckDecision }
   | { type: "skipped"; resource: string; payTo: string; why: "cached" | "trusted" | "self" | "below_min" }
+  | { type: "blocked_locally"; resource: string; payTo: string; decision: PrecheckDecision }
   | { type: "unavailable"; resource: string; payTo: string; error: string; decision: PrecheckDecision };
 
 export type PrecheckOptions = {
@@ -59,6 +106,10 @@ export type PrecheckOptions = {
   ttlMs?: number;
   /** What to do when the check service does not answer. Default "allow". */
   onUnavailable?: "allow" | "abort";
+  /** Which tokens may be paid. Default "official-usdc": only the official USDC of the network. */
+  assetPolicy?: "official-usdc" | "any";
+  /** Extra token addresses you accept (checked before the asset policy). */
+  allowedAssets?: string[];
   /** Your own rule. Called after the built-in one; return { abort: true, reason } to stop the payment. */
   decide?: (report: SellerReport, selected: PaymentRequirements) => PrecheckDecision | undefined;
   /** Called for every check, skip or failure (for logging). */
@@ -132,6 +183,12 @@ export function x402Precheck(options: PrecheckOptions): (context: HookContext) =
       host = new URL(resource).host.toLowerCase();
     } catch {
       host = "";
+    }
+    // Free local checks first (trusted sellers and the check service included).
+    const local = localDecision(selectedRequirements, options);
+    if (local.abort) {
+      report({ type: "blocked_locally", resource, payTo, decision: local });
+      return local;
     }
     // Never check the check service itself (the hook would call itself forever).
     if (host && `https://${host}` === checkOrigin) return report({ type: "skipped", resource, payTo, why: "self" });

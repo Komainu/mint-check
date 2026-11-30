@@ -13,6 +13,15 @@ $0.01 call to [x402 Seller Check](https://mint-check.xakahiro.workers.dev/SKILL.
 - **Everything else is reported, not blocked**: the real price in USD, whether `payTo` is an EOA, EIP-7702
   account or contract, and whether the seller is listed in the CDP Bazaar with the same price and `payTo`.
 
+**Two free checks run first, on every payment** (no network call, no $0.01, trusted sellers included):
+
+- the token must be the **official USDC** of that network (Base: `0x8335…2913`). Look-alike "USDC" tokens
+  are being used for address poisoning on Base; a 402 asking for any other token is stopped. Accept other
+  tokens with `allowedAssets`, or turn this off with `assetPolicy: "any"`.
+- `payTo` must not be the zero address.
+
+You can also call this check on its own: `localDecision(selectedRequirements)`.
+
 Each seller (resource + `payTo` + network) is checked once per 24 hours. If the check service does not
 answer, the payment goes ahead (set `onUnavailable: "abort"` to change that). Payments to the check service
 itself are never checked, so the hook cannot loop.
@@ -56,6 +65,8 @@ const res = await paidFetch("https://some-seller.example/api/data");
 | `minAmountAtomic` | none | Skip the check for payments smaller than this (USDC: `10000n` = $0.01). |
 | `ttlMs` | 24 hours | How long one check of a seller counts. |
 | `onUnavailable` | `"allow"` | `"abort"` to block payments when the check service does not answer. |
+| `assetPolicy` | `"official-usdc"` | `"any"` to stop checking which token is paid. |
+| `allowedAssets` | `[]` | Token addresses you accept in addition to official USDC. |
 | `decide` | none | Your own rule: `(report, selected) => ({ abort: true, reason })` to stop a payment. |
 | `onReport` | none | Called for every check, skip and failure. |
 | `checkUrl` | public Seller Check | Point to another deployment. |
