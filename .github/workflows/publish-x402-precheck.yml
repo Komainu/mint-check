@@ -39,6 +39,8 @@ jobs:
         run: npx tsc -p tsconfig.json
       - if: steps.ver.outputs.exists == 'false'
         working-directory: packages/x402-precheck
-        run: npm publish --access public
+        # Trusted Publishing は既定で provenance を付けるが、それには package.json の repository が要る。
+        # リポジトリは非公開なのでリンクを載せず、provenance を切る。
+        run: npm publish --access public --provenance=false
       - if: steps.ver.outputs.exists == 'true'
         run: echo "x402-precheck@${{ steps.ver.outputs.version }} is already on npm; nothing to publish."
