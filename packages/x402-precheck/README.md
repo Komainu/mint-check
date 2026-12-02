@@ -71,6 +71,14 @@ const res = await paidFetch("https://some-seller.example/api/data");
 | `onReport` | none | Called for every check, skip and failure. |
 | `checkUrl` | public Seller Check | Point to another deployment. |
 
+## For sellers: is your endpoint in the Bazaar?
+
+The same Seller Check works on your own endpoint. If your 402 answers and payments settle but you cannot find
+yourself in the CDP Bazaar, call Seller Check with your paid URL ($0.01). `bazaarListing` shows whether you are
+listed and whether the listing matches your live price, network and `payTo`; `checks` names what it can see that
+keeps endpoints out, such as missing Bazaar input or output examples or v2 terms outside the `PAYMENT-REQUIRED`
+header. CDP lists an endpoint only after its first payment settles through the CDP facilitator.
+
 ## What it is not
 
 It looks at the payment terms and the token on-chain. It does not judge whether a seller is honest or

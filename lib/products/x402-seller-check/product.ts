@@ -13,7 +13,7 @@ export const x402SellerCheck: Product = {
   slug: "x402-seller-check",
   serviceName: "x402 Seller Check",
   description:
-    "Check an x402 endpoint before you pay it. Makes one unpaid request and decodes the 402 (v1 or v2): price in USD, network, asset, payTo (EOA, EIP-7702 or contract), timeout. Flags issues that make payments fail: EIP-712 name/version not matching the token on Base, description over the CDP 500-char limit, wrong resource URL, missing Bazaar metadata. Never signs or pays. Not a judgment of the seller's honesty.",
+    "Why is your x402 endpoint missing from the CDP Bazaar? One unpaid request finds out: is it listed, and do the listing's price, network and payTo match your live 402? It also checks the usual causes: no or incomplete Bazaar extension (input example, schema, output example), v2 terms in the body not the header, wrong resource URL, description over 500 chars, bad amount, EIP-712 name/version mismatch. Buyers: run it before paying an unknown seller. Never signs or pays.",
   tags: ["x402", "x402-check", "seller-check", "pre-payment-check", "base"],
   price: () => process.env.SELLER_CHECK_PRICE || "$0.01",
 
@@ -64,7 +64,7 @@ export const x402SellerCheck: Product = {
   },
 
   manifest: {
-    version: "0.1.0",
+    version: "0.2.0",
     inputs: {
       type: "object",
       properties: {

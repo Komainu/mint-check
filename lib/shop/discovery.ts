@@ -104,7 +104,7 @@ const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, str
   "x402-seller-check": {
     // 例はこの店自身の窓口（置き場所が変わっても正しい URL になるように毎回作る）
     example: () => ({ url: `${publicOrigin()}/api/mint-check`, method: "GET" }),
-    note: "Use it as a pre-flight before your agent pays an x402 seller it has not used before: it shows the real price in USD, who receives the money (payTo: EOA, EIP-7702 or contract) and whether the payment would fail. It also looks the endpoint up in the CDP Bazaar (`bazaarListing`): listed or not, whether the listing's price, network and payTo match the live 402, and 30-day calls and payers. Sellers: use it to see whether your endpoint is actually in the catalog.",
+    note: "Sellers: if your 402 and payments work but you cannot find your endpoint in the CDP Bazaar, run this on it. `bazaarListing` says whether it is listed and whether the listing's price, network and payTo match the live 402, with 30-day calls and payers. `checks` names the causes it can see: a missing Bazaar extension or a missing input example, schema or output example; v2 terms in the body instead of the PAYMENT-REQUIRED header; a resource.url on another host or path; a description the CDP facilitator rejects; or an EIP-712 mismatch that makes payments fail. CDP adds an endpoint only after its first payment settles through the CDP facilitator. Buyers: run it before paying a seller you have not used before; it shows the real price in USD and who receives the money (payTo: EOA, EIP-7702 or contract).",
   },
   "tokenized-stock-check": {
     note: "Also reads Coinbase's oracle registry: `CORPORATE_ACTION_PAUSE` means the price feed is frozen for a split or similar action.",
