@@ -1,0 +1,52 @@
+# x402-check-mcp
+
+An MCP server that gives your agent checks to run **before it pays or mints on Base**.
+
+| Tool | Price | What it answers |
+|---|---|---|
+| `x402_quick_check` | **free** | Is this x402 endpoint safe to pay? One unpaid request, read of the 402: official USDC or a look-alike token, zero or invalid `payTo`, v2 terms missing from the header, bad amount, description over the CDP 500-character limit, Bazaar extension present. Gives the USD price. Never pays or signs. |
+| `x402_seller_check` | $0.01 | The full seller check: is the endpoint listed in the CDP Bazaar with the same price, network and `payTo`; EIP-712 `name`/`version` against the token on-chain; `payTo` kind (EOA, EIP-7702, contract). Good for your own endpoint too. |
+| `mint_check` | $0.02 | Before minting an NFT on Base: who controls the contract (single key, renounced, Safe and threshold), proxy, verified source, supply, owner powers (metadata, price, pause, withdraw, extra mints), holder concentration. |
+| `tokenized_stock_check` | $0.01 | Before trading a tokenized US stock on Base (Coinbase, Dinari): pauses, who can block or seize balances, upgradeability, dividend multiplier, Chainlink price age, US market hours. |
+
+Paid tools pay in USDC on Base with [x402](https://x402.org) — no account, no API key.
+The free tool works with no wallet at all.
+
+## Add it to your client
+
+Claude Desktop / Claude Code / Cursor (`mcpServers`):
+
+```json
+{
+  "mcpServers": {
+    "x402-check": {
+      "command": "npx",
+      "args": ["-y", "x402-check-mcp"],
+      "env": {
+        "X402_PRIVATE_KEY": "0x...  (optional: a small wallet with a little USDC on Base)"
+      }
+    }
+  }
+}
+```
+
+Claude Code: `claude mcp add x402-check -- npx -y x402-check-mcp`
+
+## Settings (environment)
+
+| Variable | Default | |
+|---|---|---|
+| `X402_PRIVATE_KEY` | none | Turns on the paid tools. Use a separate wallet that holds only a few dollars of USDC on Base. Without it, paid tools reply with their price and do not pay. |
+| `X402_MAX_PER_CALL_USD` | `0.05` | Never pay more than this for one call. |
+| `X402_MAX_TOTAL_USD` | `1` | Never spend more than this per server session. |
+| `X402_SHOP_URL` | public shop | Point to another deployment. |
+
+Before every payment the server also refuses anything that is not the official USDC of the network or goes to the
+zero address (via [x402-precheck](https://www.npmjs.com/package/x402-precheck)). It is only charged when the
+check answers with success.
+
+## What it is not
+
+Facts about contracts and payment terms, not an audit, investment advice or a judgement of whether a seller is honest.
+
+MIT

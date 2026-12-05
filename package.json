@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "check": "tsx scripts/check.ts",
-    "test": "tsx scripts/shop-test.ts && tsx scripts/sales-test.ts && tsx scripts/seller-check-test.ts && tsx scripts/stock-check-test.ts && tsx scripts/holders-test.ts && tsx scripts/cache-test.ts && tsx scripts/builder-code-test.ts && tsx scripts/discovery-test.ts && tsx scripts/worker-test.ts && tsx scripts/probe-fetch-test.ts && tsx packages/x402-precheck/test/precheck-test.ts && tsx scripts/selftest.ts && tsx scripts/log-test.ts",
+    "test": "tsx scripts/shop-test.ts && tsx scripts/sales-test.ts && tsx scripts/seller-check-test.ts && tsx scripts/stock-check-test.ts && tsx scripts/holders-test.ts && tsx scripts/cache-test.ts && tsx scripts/builder-code-test.ts && tsx scripts/discovery-test.ts && tsx scripts/worker-test.ts && tsx scripts/probe-fetch-test.ts && tsx packages/x402-precheck/test/precheck-test.ts && tsx packages/x402-check-mcp/test/mcp-test.ts && tsx scripts/selftest.ts && tsx scripts/log-test.ts",
     "new-product": "tsx scripts/new-product.ts"
   },
   "dependencies": {
@@ -26,11 +26,15 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261125.1",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@opensea/tool-sdk": "^0.34.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
+    "@x402/fetch": "^2.31.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.168.0",
+    "x402-precheck": "^0.2.0",
+    "zod": "^4.6.7"
   }
 }
