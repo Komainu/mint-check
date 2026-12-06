@@ -32,6 +32,12 @@ Claude Desktop / Claude Code / Cursor (`mcpServers`):
 
 Claude Code: `claude mcp add x402-precheck -- npx -y @sankaku1128/x402-precheck-mcp`
 
+## Try it without a wallet
+
+Ask your agent: *"Use x402_quick_check on https://mint-check.xakahiro.workers.dev/api/mint-check"*.
+It reads the 402 and reports the price, token and payee without paying. The same shop also documents its
+HTTP endpoints for agents in [SKILL.md](https://mint-check.xakahiro.workers.dev/SKILL.md).
+
 ## Settings (environment)
 
 | Variable | Default | |

@@ -144,6 +144,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### x402-precheck-mcp 0.1.1（2026-12-06）
+
+- README に「財布なしで試す」を追加。初めての鍵なし公開（Trusted Publishing）で、npm の登録を有効にするための版。版番号を合わせた。0.1.0 は初回のため短期トークンで公開した（そのトークンと GitHub の NPM_TOKEN は削除済み）。
+
 ### x402-precheck-mcp 0.1.0（2026-12-06）
 
 - npm での名前は @sankaku1128/x402-precheck-mcp（運営者の名前付き）。x402-check-mcp は既存の x402check-mcp と似すぎる、x402-precheck-mcp はスパム判定、として npm に断られたため。コマンド名は x402-precheck-mcp のまま。

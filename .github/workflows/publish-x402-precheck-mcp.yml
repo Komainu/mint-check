@@ -1,8 +1,8 @@
 # x402-precheck-mcp を npm に公開する。
 # main に packages/x402-precheck-mcp の変更が入ったとき（または Actions 画面の「Run workflow」で）動き、
 # package.json の版がまだ npm に無いときだけ公開する（同じ版は二度出さない）。
-# 公開は npm の Trusted Publishing（GitHub の OIDC。鍵なし）。初回の 0.1.0 だけは、パッケージが npm に無いと
-# 信頼する公開元を登録できないため、期限の短いトークン（GitHub Secrets の NPM_TOKEN）で出す。出したら削除する。
+# 公開は npm の Trusted Publishing（GitHub の OIDC。鍵なし。2026-12-06 登録）。初回の 0.1.0 だけは、パッケージが npm に
+# 無いと信頼する公開元を登録できないため、期限の短いトークンで出した（その後トークンは削除）。
 name: publish x402-precheck-mcp
 on:
   push:
@@ -42,9 +42,5 @@ jobs:
         # Trusted Publishing は既定で provenance を付けるが、それには package.json の repository が要る。
         # リポジトリは非公開なのでリンクを載せず、provenance を切る。
         run: npm publish --access public --provenance=false
-        env:
-          # 初回だけ: パッケージがまだ npm に無いと Trusted Publisher を登録できないので、期限の短いトークンで出す。
-          # 2回目以降は空（Trusted Publishing）。
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - if: steps.ver.outputs.exists == 'true'
         run: echo "x402-precheck-mcp@${{ steps.ver.outputs.version }} is already on npm; nothing to publish."
