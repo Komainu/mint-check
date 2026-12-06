@@ -1,4 +1,4 @@
-# x402-precheck-mcp
+# @sankaku1128/x402-precheck-mcp
 
 An MCP server that gives your agent checks to run **before it pays or mints on Base**.
 
@@ -30,7 +30,7 @@ Claude Desktop / Claude Code / Cursor (`mcpServers`):
 }
 ```
 
-Claude Code: `claude mcp add x402-precheck -- npx -y x402-precheck-mcp`
+Claude Code: `claude mcp add x402-precheck -- npx -y @sankaku1128/x402-precheck-mcp`
 
 ## Settings (environment)
 

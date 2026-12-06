@@ -1,5 +1,5 @@
 {
-  "name": "x402-precheck-mcp",
+  "name": "@sankaku1128/x402-precheck-mcp",
   "version": "0.1.0",
   "description": "MCP server for agents on Base: a free x402 quick check before paying any endpoint, plus paid pre-mint NFT, x402 seller and tokenized stock checks (USDC via x402, with spending limits).",
   "type": "module",

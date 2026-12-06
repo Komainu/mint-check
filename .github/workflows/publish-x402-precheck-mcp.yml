@@ -27,7 +27,7 @@ jobs:
         run: |
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if npm view "x402-precheck-mcp@$V" version >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+          if npm view "@sankaku1128/x402-precheck-mcp@$V" version >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.ver.outputs.exists == 'false'
         run: npm install -g npm@latest # Trusted Publishing には npm 11.5.1 以上が必要
       - if: steps.ver.outputs.exists == 'false'
