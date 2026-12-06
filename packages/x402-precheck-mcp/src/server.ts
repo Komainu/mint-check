@@ -13,7 +13,7 @@ const json = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.st
 const text = (t: string, isError = false) => ({ content: [{ type: "text" as const, text: t }], isError });
 
 export function createServer(opts: ServerOptions): McpServer {
-  const server = new McpServer({ name: "x402-check-mcp", version: VERSION });
+  const server = new McpServer({ name: "x402-precheck-mcp", version: VERSION });
   const spending = new Spending(opts);
   const addr = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "0x-prefixed 40-hex address");
 

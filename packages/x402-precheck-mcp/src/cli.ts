@@ -17,7 +17,7 @@ let paidFetch: FetchLike | null = null;
 const key = env.X402_PRIVATE_KEY?.trim();
 if (key) {
   if (!/^0x[0-9a-fA-F]{64}$/.test(key)) {
-    console.error("[x402-check-mcp] X402_PRIVATE_KEY is not a 0x-prefixed 32-byte hex key; paid tools are off.");
+    console.error("[x402-precheck-mcp] X402_PRIVATE_KEY is not a 0x-prefixed 32-byte hex key; paid tools are off.");
   } else {
     const client = new x402Client();
     registerExactEvmScheme(client, { signer: privateKeyToAccount(key as `0x${string}`), networks: ["eip155:8453"] });
@@ -26,7 +26,7 @@ if (key) {
       const local = localDecision(r);
       if (local.abort) return local;
       const usd = Number(r.amount) / 1e6;
-      if (!(usd <= maxPerCallUsd)) return { abort: true, reason: `x402-check-mcp: $${usd} is over the per-call limit $${maxPerCallUsd}.` };
+      if (!(usd <= maxPerCallUsd)) return { abort: true, reason: `x402-precheck-mcp: $${usd} is over the per-call limit $${maxPerCallUsd}.` };
     });
     paidFetch = wrapFetchWithPayment(fetch, client) as FetchLike;
   }
@@ -34,4 +34,4 @@ if (key) {
 
 const server = createServer({ shopUrl: env.X402_SHOP_URL || DEFAULT_SHOP_URL, paidFetch, maxPerCallUsd, maxTotalUsd });
 await server.connect(new StdioServerTransport());
-console.error(`[x402-check-mcp] ready. Paid tools: ${paidFetch ? "on" : "off (set X402_PRIVATE_KEY)"}.`);
+console.error(`[x402-precheck-mcp] ready. Paid tools: ${paidFetch ? "on" : "off (set X402_PRIVATE_KEY)"}.`);

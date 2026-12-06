@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "check": "tsx scripts/check.ts",
-    "test": "tsx scripts/shop-test.ts && tsx scripts/sales-test.ts && tsx scripts/seller-check-test.ts && tsx scripts/stock-check-test.ts && tsx scripts/holders-test.ts && tsx scripts/cache-test.ts && tsx scripts/builder-code-test.ts && tsx scripts/discovery-test.ts && tsx scripts/worker-test.ts && tsx scripts/probe-fetch-test.ts && tsx packages/x402-precheck/test/precheck-test.ts && tsx packages/x402-check-mcp/test/mcp-test.ts && tsx scripts/selftest.ts && tsx scripts/log-test.ts",
+    "test": "tsx scripts/shop-test.ts && tsx scripts/sales-test.ts && tsx scripts/seller-check-test.ts && tsx scripts/stock-check-test.ts && tsx scripts/holders-test.ts && tsx scripts/cache-test.ts && tsx scripts/builder-code-test.ts && tsx scripts/discovery-test.ts && tsx scripts/worker-test.ts && tsx scripts/probe-fetch-test.ts && tsx packages/x402-precheck/test/precheck-test.ts && tsx packages/x402-precheck-mcp/test/mcp-test.ts && tsx scripts/selftest.ts && tsx scripts/log-test.ts",
     "new-product": "tsx scripts/new-product.ts"
   },
   "dependencies": {

@@ -144,9 +144,12 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
-### x402-check-mcp 0.1.0（2026-12-05 作成、未公開）
+### x402-precheck-mcp 0.1.0（2026-12-06）
 
-- `packages/x402-check-mcp`: 店の商品を AI エージェントが道具として直接呼べる MCP サーバー。きっかけは CMD-12 の調査（自然な買い手がいる x402 の店は、MCP サーバー／スキルとして呼び出し口を配り、無料のお試しを付けている）。道具は4つ: `x402_quick_check`（無料。払う前に 402 を1回だけ読み、公式 USDC か・受取先・v2 の条件がヘッダーにあるか・金額・説明文の長さ・Bazaar 拡張を確かめる。支払いも署名もしない）、`x402_seller_check`（$0.01）、`mint_check`（$0.02）、`tokenized_stock_check`（$0.01）。有料の道具は `X402_PRIVATE_KEY` を入れたときだけ動き、1回の上限（既定 $0.05）と1回の起動あたりの合計の上限（既定 $1）を超える支払いはしない。支払いの直前に x402-precheck の無料点検（公式 USDC・ゼロアドレス）も通す。無料の点検で問題がなければ有料の詳しい点検へ、という流れ。テスト `packages/x402-check-mcp/test/mcp-test.ts`（16項目）。公開は `.github/workflows/publish-x402-check-mcp.yml`。
+- 名前を x402-check-mcp から x402-precheck-mcp に変えた（npm が既存の x402check-mcp と似すぎるとして公開を断ったため）。部品 x402-precheck と同じ系統の名前にした。
+
+
+- `packages/x402-precheck-mcp`: 店の商品を AI エージェントが道具として直接呼べる MCP サーバー。きっかけは CMD-12 の調査（自然な買い手がいる x402 の店は、MCP サーバー／スキルとして呼び出し口を配り、無料のお試しを付けている）。道具は4つ: `x402_quick_check`（無料。払う前に 402 を1回だけ読み、公式 USDC か・受取先・v2 の条件がヘッダーにあるか・金額・説明文の長さ・Bazaar 拡張を確かめる。支払いも署名もしない）、`x402_seller_check`（$0.01）、`mint_check`（$0.02）、`tokenized_stock_check`（$0.01）。有料の道具は `X402_PRIVATE_KEY` を入れたときだけ動き、1回の上限（既定 $0.05）と1回の起動あたりの合計の上限（既定 $1）を超える支払いはしない。支払いの直前に x402-precheck の無料点検（公式 USDC・ゼロアドレス）も通す。無料の点検で問題がなければ有料の詳しい点検へ、という流れ。テスト `packages/x402-precheck-mcp/test/mcp-test.ts`（16項目）。公開は `.github/workflows/publish-x402-precheck-mcp.yml`。
 
 ### x402-precheck 0.2.0（2026-11-30）
 

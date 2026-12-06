@@ -1,13 +1,13 @@
-# x402-check-mcp を npm に公開する。
-# main に packages/x402-check-mcp の変更が入ったとき（または Actions 画面の「Run workflow」で）動き、
+# x402-precheck-mcp を npm に公開する。
+# main に packages/x402-precheck-mcp の変更が入ったとき（または Actions 画面の「Run workflow」で）動き、
 # package.json の版がまだ npm に無いときだけ公開する（同じ版は二度出さない）。
 # 公開は npm の Trusted Publishing（GitHub の OIDC。鍵なし）。初回の 0.1.0 だけは、パッケージが npm に無いと
 # 信頼する公開元を登録できないため、期限の短いトークン（GitHub Secrets の NPM_TOKEN）で出す。出したら削除する。
-name: publish x402-check-mcp
+name: publish x402-precheck-mcp
 on:
   push:
     branches: [main]
-    paths: ["packages/x402-check-mcp/**", ".github/workflows/publish-x402-check-mcp.yml"]
+    paths: ["packages/x402-precheck-mcp/**", ".github/workflows/publish-x402-precheck-mcp.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,22 +23,22 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: is this version already on npm?
         id: ver
-        working-directory: packages/x402-check-mcp
+        working-directory: packages/x402-precheck-mcp
         run: |
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          if npm view "x402-check-mcp@$V" version >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+          if npm view "x402-precheck-mcp@$V" version >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.ver.outputs.exists == 'false'
         run: npm install -g npm@latest # Trusted Publishing には npm 11.5.1 以上が必要
       - if: steps.ver.outputs.exists == 'false'
         run: npm ci
       - if: steps.ver.outputs.exists == 'false'
-        run: npx tsx packages/x402-check-mcp/test/mcp-test.ts
+        run: npx tsx packages/x402-precheck-mcp/test/mcp-test.ts
       - if: steps.ver.outputs.exists == 'false'
-        working-directory: packages/x402-check-mcp
+        working-directory: packages/x402-precheck-mcp
         run: npx tsc -p tsconfig.json
       - if: steps.ver.outputs.exists == 'false'
-        working-directory: packages/x402-check-mcp
+        working-directory: packages/x402-precheck-mcp
         # Trusted Publishing は既定で provenance を付けるが、それには package.json の repository が要る。
         # リポジトリは非公開なのでリンクを載せず、provenance を切る。
         run: npm publish --access public --provenance=false
@@ -47,4 +47,4 @@ jobs:
           # 2回目以降は空（Trusted Publishing）。
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - if: steps.ver.outputs.exists == 'true'
-        run: echo "x402-check-mcp@${{ steps.ver.outputs.version }} is already on npm; nothing to publish."
+        run: echo "x402-precheck-mcp@${{ steps.ver.outputs.version }} is already on npm; nothing to publish."

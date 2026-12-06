@@ -1,4 +1,4 @@
-# x402-check-mcp
+# x402-precheck-mcp
 
 An MCP server that gives your agent checks to run **before it pays or mints on Base**.
 
@@ -19,9 +19,9 @@ Claude Desktop / Claude Code / Cursor (`mcpServers`):
 ```json
 {
   "mcpServers": {
-    "x402-check": {
+    "x402-precheck": {
       "command": "npx",
-      "args": ["-y", "x402-check-mcp"],
+      "args": ["-y", "x402-precheck-mcp"],
       "env": {
         "X402_PRIVATE_KEY": "0x...  (optional: a small wallet with a little USDC on Base)"
       }
@@ -30,7 +30,7 @@ Claude Desktop / Claude Code / Cursor (`mcpServers`):
 }
 ```
 
-Claude Code: `claude mcp add x402-check -- npx -y x402-check-mcp`
+Claude Code: `claude mcp add x402-precheck -- npx -y x402-precheck-mcp`
 
 ## Settings (environment)
 

@@ -1,17 +1,30 @@
 {
-  "name": "x402-check-mcp",
+  "name": "x402-precheck-mcp",
   "version": "0.1.0",
   "description": "MCP server for agents on Base: a free x402 quick check before paying any endpoint, plus paid pre-mint NFT, x402 seller and tokenized stock checks (USDC via x402, with spending limits).",
   "type": "module",
-  "bin": { "x402-check-mcp": "./dist/cli.js" },
+  "bin": {
+    "x402-precheck-mcp": "dist/cli.js"
+  },
   "main": "./dist/server.js",
   "types": "./dist/server.d.ts",
   "exports": {
-    ".": { "types": "./dist/server.d.ts", "import": "./dist/server.js" },
-    "./core": { "types": "./dist/core.d.ts", "import": "./dist/core.js" }
+    ".": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    }
   },
-  "files": ["dist", "README.md"],
-  "scripts": { "build": "tsc -p tsconfig.json" },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@x402/core": "^2.31.0",
@@ -21,9 +34,21 @@
     "x402-precheck": "^0.2.0",
     "zod": "^3.25.0 || ^4.0.0"
   },
-  "engines": { "node": ">=20" },
-  "keywords": ["mcp", "mcp-server", "x402", "base", "usdc", "nft", "agent", "safety", "bazaar"],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "x402",
+    "base",
+    "usdc",
+    "nft",
+    "agent",
+    "safety",
+    "bazaar"
+  ],
   "license": "MIT",
   "homepage": "https://mint-check.xakahiro.workers.dev/SKILL.md",
-  "mcpName": "io.github.komainu/x402-check-mcp"
+  "mcpName": "io.github.komainu/x402-precheck-mcp"
 }
