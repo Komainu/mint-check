@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.komainu/x402-precheck-mcp",
   "title": "x402 Precheck",
-  "description": "Checks before an agent pays or mints on Base: free x402 quick check, plus paid NFT, seller and stock checks.",
+  "description": "Checks before an agent pays or mints on Base: free x402 quick check, paid NFT/seller/stock checks.",
   "version": "0.1.1",
   "websiteUrl": "https://mint-check.xakahiro.workers.dev/SKILL.md",
   "packages": [
