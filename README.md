@@ -144,6 +144,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### x402-precheck-mcp 0.1.2（2026-12-06）
+
+- MCP の公式一覧（registry.modelcontextprotocol.io）に載せるため、mcpName を io.github.Komainu/x402-precheck-mcp に直した（一覧は GitHub の名前の大文字小文字を区別する）。一覧への登録は `.github/workflows/publish-mcp-registry.yml`（GitHub の OIDC、鍵なし）。`server.json` を追加。
+
 ### x402-precheck-mcp 0.1.1（2026-12-06）
 
 - README に「財布なしで試す」を追加。初めての鍵なし公開（Trusted Publishing）で、npm の登録を有効にするための版。版番号を合わせた。0.1.0 は初回のため短期トークンで公開した（そのトークンと GitHub の NPM_TOKEN は削除済み）。

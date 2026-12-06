@@ -1,15 +1,15 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
-  "name": "io.github.komainu/x402-precheck-mcp",
+  "name": "io.github.Komainu/x402-precheck-mcp",
   "title": "x402 Precheck",
   "description": "Checks before an agent pays or mints on Base: free x402 quick check, paid NFT/seller/stock checks.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "websiteUrl": "https://mint-check.xakahiro.workers.dev/SKILL.md",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@sankaku1128/x402-precheck-mcp",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "X402_PRIVATE_KEY", "description": "Optional. Key of a small wallet with a little USDC on Base; turns on the paid tools.", "isRequired": false, "isSecret": true },

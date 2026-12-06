@@ -1,6 +1,6 @@
 # x402-precheck-mcp を MCP の公式一覧（registry.modelcontextprotocol.io）に載せる。
 # npm に出した版と同じ版を packages/x402-precheck-mcp/server.json に書いて main に入れると動く（手動の Run workflow でも可）。
-# ログインは GitHub の OIDC（鍵なし）。名前空間 io.github.komainu はこのリポジトリの持ち主から決まる。
+# ログインは GitHub の OIDC（鍵なし）。名前空間 io.github.Komainu（大文字小文字を区別する） はこのリポジトリの持ち主から決まる。
 name: publish to MCP registry
 on:
   push:
@@ -21,7 +21,12 @@ jobs:
       - name: npm に同じ版があるか
         run: |
           V=$(node -p "require('./server.json').version")
-          npm view "@sankaku1128/x402-precheck-mcp@$V" version
+          # 同じ push で npm への公開も走るので、出るまで最大10分待つ
+          for i in $(seq 1 20); do
+            if npm view "@sankaku1128/x402-precheck-mcp@$V" version 2>/dev/null; then exit 0; fi
+            sleep 30
+          done
+          echo "npm に $V がまだ無い"; exit 1
       - name: mcp-publisher を入れる
         run: |
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
