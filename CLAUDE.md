@@ -1,0 +1,39 @@
+# AIエージェントの店（x402）— 作業の決まり
+
+Base で x402 の有料 API（オンチェーンの点検）を売る店のリポジトリ。運営者は Tarou（日本語）。記録の正本は Notion の「AIエージェントの店（x402）」ページと「司令部」。返事・コメント・コミットの説明は日本語で書く。
+
+## 何があるか
+
+- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check）。商品を足すときは `npm run new-product`
+- `lib/shop/` 料金所・売上記録（Notion へ自動で1行）・照会対象の記録・発見用ファイル（`/SKILL.md`・`/llms.txt`・`/openapi.json`・`/.well-known/x402`）
+- `worker/index.ts` 本番の入口（Cloudflare Workers、https://mint-check.xakahiro.workers.dev ）。`app/` は旧 Vercel 版で同じ `lib/` を使う
+- `packages/x402-precheck/` 無料の部品（npm `x402-precheck`）
+- `packages/x402-precheck-mcp/` MCP サーバー（npm `@sankaku1128/x402-precheck-mcp`、公式 MCP Registry `io.github.Komainu/x402-precheck-mcp`）。名前は頭の `@sankaku1128/` まで必ず書く
+
+## 公開のしくみ（大事）
+
+- **main に入ったものは自動で本番に出る**: Cloudflare Workers と Vercel（店）、npm（`packages/` の版が上がっていれば GitHub Actions が公開）、MCP Registry（`server.json` が変わったら）
+- だから main への取り込みは、必ず Tarou の「公開して」のあと。作業は枝で行い、Tarou に変更点とテスト結果を見せてから
+- 版を上げる場所: 店は `package.json`（と `package-lock.json` の先頭2か所）。MCP は `packages/x402-precheck-mcp/package.json`・`server.json`（2か所）・`src/core.ts` の `VERSION`
+
+## 変えてはいけないもの（変えるなら Tarou に確認）
+
+- 価格、402 の説明文、マニフェスト（変えると OpenSea のツール登録のハッシュが合わなくなる）、受取アドレス `PAY_TO`
+- MCP の支払い上限の既定値（1回 0.05 ドル・合計 1 ドル）
+
+## 秘密の値
+
+- CDP の鍵・Alchemy の鍵入り URL・Notion のトークンは Cloudflare / Vercel の Secret にだけ置く。コード・コミット・チャット・ログに書かない
+- `.env` と `.env.local` はコミットしない（`.env.example` だけ）
+- 過去に鍵が画面に写って作り直したことがある。スクリーンショットにも注意
+
+## テスト
+
+- `npm test`（全部）。終了コードで合否を見る（途中で「すべて通過」と出る試験がある）
+- MCP の型検査: `npx tsc --noEmit -p packages/x402-precheck-mcp/tsconfig.json`
+- ルートの `npx tsc --noEmit` は `packages/x402-precheck-mcp/test/mcp-test.ts` の `.ts` 付き import で前から2件エラーが出る（tsx では動く）。それ以外のエラーが増えていないかを見る
+
+## お金と外への発信
+
+- 試し買い・送金・署名・掲載の申し込み・Slack や X への投稿は、内容と総額を示して Tarou の承認を得てから
+- 売上記録の「区分」: 外部客／巡回／運営者。外部客でも、30日で数百の売り手に少額を払うウォレットは巡回とみなす（巡回の一覧は `lib/shop/sales-log.ts` の `CRAWLER_FULL`）
