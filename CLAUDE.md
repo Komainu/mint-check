@@ -31,7 +31,7 @@ Base で x402 の有料 API（オンチェーンの点検）を売る店のリ�
 
 - `npm test`（全部）。終了コードで合否を見る（途中で「すべて通過」と出る試験がある）
 - MCP の型検査: `npx tsc --noEmit -p packages/x402-precheck-mcp/tsconfig.json`
-- ルートの `npx tsc --noEmit` は `packages/x402-precheck-mcp/test/mcp-test.ts` の `.ts` 付き import で前から2件エラーが出る（tsx では動く）。それ以外のエラーが増えていないかを見る
+- ルートの型検査 `npx tsc --noEmit` と本番の組み立て `npx next build` も通ること。**Cloudflare と Vercel は `next build` の型検査で失敗すると公開されない**（2026-12-06〜12-10 はこれで公開が止まっていた）。`packages/` はルートの型検査から外し、各パッケージの tsconfig で検査する
 
 ## お金と外への発信
 
