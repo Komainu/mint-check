@@ -11,7 +11,7 @@ import { buildRoutes } from "./catalog";
 import type { Product } from "./types";
 import { readInput } from "./paid-route-core";
 export { readInput };
-import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "./query-log";
+import { describeTarget, nonceFromPaymentHeader, rememberTarget, withVia } from "./query-log";
 import { TTL_BY_SLUG, cacheKey, cached } from "./result-cache";
 import { setBackgroundRunner } from "./background";
 
@@ -35,7 +35,7 @@ export function createPaidRoute(product: Product): { GET: Handler; POST: Handler
     // 照会対象を覚えておき、決済後の売上記録で使う
     rememberTarget(
       nonceFromPaymentHeader(request.headers.get("payment-signature") ?? request.headers.get("x-payment")),
-      describeTarget(input),
+      withVia(describeTarget(input), request.headers.get("x-shop-client")),
     );
     // 同じ入力が短時間に続いたら結果を使い回す（料金は毎回いただく）
     const { result, hit } = await cached(cacheKey(product.slug, input), () => product.run(input), {

@@ -14,23 +14,51 @@ The free tool works with no wallet at all.
 
 ## Add it to your client
 
-Claude Desktop / Claude Code / Cursor (`mcpServers`):
+Claude Code:
+
+```sh
+claude mcp add x402-precheck -- npx -y @sankaku1128/x402-precheck-mcp
+```
+
+Claude Desktop / Cursor (`mcpServers`), free tool only, no wallet:
 
 ```json
 {
   "mcpServers": {
     "x402-precheck": {
       "command": "npx",
-      "args": ["-y", "x402-precheck-mcp"],
+      "args": ["-y", "@sankaku1128/x402-precheck-mcp"]
+    }
+  }
+}
+```
+
+The package name starts with `@sankaku1128/`. Do not shorten it: an unscoped `x402-precheck-mcp` is not this package.
+
+### Turn on the paid tools
+
+Add the key of a **separate, small wallet** (a few dollars of USDC on Base, nothing else) as `X402_PRIVATE_KEY`:
+
+```json
+{
+  "mcpServers": {
+    "x402-precheck": {
+      "command": "npx",
+      "args": ["-y", "@sankaku1128/x402-precheck-mcp"],
       "env": {
-        "X402_PRIVATE_KEY": "0x...  (optional: a small wallet with a little USDC on Base)"
+        "X402_PRIVATE_KEY": "<0x followed by 64 hex characters>"
       }
     }
   }
 }
 ```
 
-Claude Code: `claude mcp add x402-precheck -- npx -y @sankaku1128/x402-precheck-mcp`
+With Claude Code: `claude mcp add x402-precheck -e X402_PRIVATE_KEY=<key> -- npx -y @sankaku1128/x402-precheck-mcp`.
+
+- **The key** must be `0x` plus 64 hex characters. Anything else turns the paid tools off (the server says so on start). Keep it out of prompts, repositories and shared logs.
+- **Fund it with USDC on Base** (network `eip155:8453`). USDC on another network does not count. The wallet does not need ETH for gas: x402 payments are signed messages and the facilitator pays the gas.
+- **Limits**: `X402_MAX_PER_CALL_USD` (default `0.05`) and `X402_MAX_TOTAL_USD` (default `1`, per server session) in the same `env` block. Restarting the server resets the session total.
+- **Free vs paid**: start with `x402_quick_check`, which needs no wallet. The three paid checks charge the listed price in USDC on Base, and only when the check answers with success.
 
 ## Try it without a wallet
 
@@ -53,6 +81,6 @@ check answers with success.
 
 ## What it is not
 
-Facts about contracts and payment terms, not an audit, investment advice or a judgement of whether a seller is honest.
+Facts about contracts and payment terms, not an audit, a guarantee that an asset or seller is safe, investment advice or a judgement of whether a seller is honest.
 
 MIT

@@ -48,6 +48,25 @@ export function nonceFromPayload(paymentPayload: unknown): string | null {
   return typeof n === "string" && n.length > 0 ? n.toLowerCase() : null;
 }
 
+/**
+ * 経路の印（2026-12-10 追加、CMD-25）
+ * 店の MCP サーバー（@sankaku1128/x402-precheck-mcp）は、店を呼ぶときに見出し
+ * `x-shop-client: x402-precheck-mcp/<版>` を付ける。決まった形に合うときだけ、照会対象の末尾に ` via=mcp` を足す。
+ * 合わない値は捨てる（外から来た文字を記録に入れないため）。名乗るだけの印なので参考情報として扱う。
+ */
+const MCP_CLIENT = /^x402-precheck-mcp\/\d+\.\d+\.\d+$/;
+
+export function viaTag(clientHeader: string | null | undefined): string | null {
+  return clientHeader && MCP_CLIENT.test(clientHeader.trim()) ? "via=mcp" : null;
+}
+
+/** 照会対象に経路の印を足す。どちらもなければ null */
+export function withVia(target: string | null, clientHeader: string | null | undefined): string | null {
+  const via = viaTag(clientHeader);
+  if (!via) return target;
+  return target ? `${target} ${via}` : via;
+}
+
 export function rememberTarget(nonce: string | null, target: string | null) {
   if (!nonce || !target) return;
   store.set(nonce, target);

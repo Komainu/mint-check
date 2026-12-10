@@ -71,6 +71,8 @@ const CRAWLER_FULL = new Set([
   "0xa1d1c0cf717402ff3651aa4873ccf96410b01978",
   "0xc9c7b38c0942914fc8ea12063bc92dcd3b581670",
   "0x171d8021b98c53dcbb3c9c30cbbbeb1b01850fca",
+  // 2026-12-10 追加（CMD-22: 30日で1,000以上の宛先に少額を払う巡回型。12/2・12/8 に「外部客」と記録されていた）
+  "0xeda6e1203f26d0e68a0d57c10317ae03a093d776",
 ]);
 const CRAWLER_PARTS: [string, string][] = [
   ["0x82cef1cd", "5a6f86"], ["0x54e163e9", "c5f4e0"], ["0xaa34bd94", "7e1db3"], ["0x73cc9400", "8bb1ea4"],

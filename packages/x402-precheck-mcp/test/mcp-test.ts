@@ -1,7 +1,11 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createServer } from "../src/server.ts";
-import { quickCheck, type FetchLike } from "../src/core.ts";
+import { Spending, VERSION, callProduct, quickCheck, type FetchLike } from "../src/core.ts";
+import { x402Client } from "@x402/core/client";
+import { registerExactEvmScheme } from "@x402/evm/exact/client";
+import { wrapFetchWithPayment } from "@x402/fetch";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 let fails = 0;
 const expect = (name: string, ok: boolean) => {
@@ -41,7 +45,12 @@ expect("届かなければ fail", r.findings.some(f => f.id === "reachable"));
 
 console.log("\n## MCP サーバー");
 const calls: string[] = [];
-const paidFetch: FetchLike = async url => { calls.push(url); return new Response(JSON.stringify({ ok: true }), { status: 200 }); };
+const clientHeaders: Array<string | null> = [];
+const paidFetch: FetchLike = async (url, init) => {
+  calls.push(url);
+  clientHeaders.push(new Headers(init?.headers).get("x-shop-client"));
+  return new Response(JSON.stringify({ ok: true }), { status: 200 });
+};
 async function connect(opts: Partial<Parameters<typeof createServer>[0]> = {}) {
   const server = createServer({ shopUrl: "https://shop.example", paidFetch, maxPerCallUsd: 0.05, maxTotalUsd: 0.03, freeFetch: asHeader(terms()), ...opts });
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -57,6 +66,7 @@ const qj = JSON.parse((q.content as Array<{ text: string }>)[0].text);
 expect("無料の道具は支払わずに結果を返す", qj.summary.fail === 0 && calls.length === 0);
 const m = await c.callTool({ name: "mint_check", arguments: { address: "0x9e7a06c281355f60570e47a12650c89fe1d36ff3", tokenId: "1" } });
 expect("有料の道具は店の窓口を呼ぶ", !m.isError && calls[0] === "https://shop.example/api/mint-check?address=0x9e7a06c281355f60570e47a12650c89fe1d36ff3&tokenId=1");
+expect("有料の道具は経路の印 x-shop-client を付ける", clientHeaders[0] === `x402-precheck-mcp/${VERSION}` && /^x402-precheck-mcp\/\d+\.\d+\.\d+$/.test(clientHeaders[0] ?? ""));
 await c.callTool({ name: "tokenized_stock_check", arguments: { address: "0xb20000000000000000000078ee7ce2fE4908108C" } });
 const over = await c.callTool({ name: "x402_seller_check", arguments: { url: "https://seller.example/api/x" } });
 expect("合計の上限（$0.03）を超える呼び出しは止める", !!over.isError && calls.length === 2 && String((over.content as Array<{ text: string }>)[0].text).includes("X402_MAX_TOTAL_USD"));
@@ -71,6 +81,29 @@ expect("1回の上限より高い商品は呼ばない", !!capped.isError && cal
 const fail = await connect({ paidFetch: async () => new Response("bad gateway", { status: 502 }) });
 const f = await fail.callTool({ name: "tokenized_stock_check", arguments: { address: "0xb20000000000000000000078ee7ce2fE4908108C" } });
 expect("店が失敗したらエラーとして返す", !!f.isError && String((f.content as Array<{ text: string }>)[0].text).includes("502"));
+
+console.log("\n## 支払い付きの呼び直しでも経路の印が残る（実際の支払いはしない）");
+{
+  // 偽の売り手: 1回目は 402、支払い署名付きの2回目は 200。署名は使い捨ての鍵で作るだけで、送金はしない
+  const seen: Array<{ paid: boolean; client: string | null }> = [];
+  const seller = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init);
+    const paid = req.headers.has("payment-signature") || req.headers.has("x-payment");
+    seen.push({ paid, client: req.headers.get("x-shop-client") });
+    if (!paid) {
+      const t = terms({ resource: { url: req.url, description: "demo" } });
+      return new Response("{}", { status: 402, headers: { "PAYMENT-REQUIRED": Buffer.from(JSON.stringify(t)).toString("base64") } });
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  const client = new x402Client();
+  registerExactEvmScheme(client, { signer: privateKeyToAccount(generatePrivateKey()), networks: ["eip155:8453"] });
+  const wrapped = wrapFetchWithPayment(seller as typeof fetch, client) as FetchLike;
+  const out = await callProduct("mint_check", { address: "0x9e7a06c281355f60570e47a12650c89fe1d36ff3" }, { shopUrl: "https://shop.example", paidFetch: wrapped, maxPerCallUsd: 0.05, maxTotalUsd: 1 }, new Spending({ maxPerCallUsd: 0.05, maxTotalUsd: 1 }));
+  const second = seen.find(s => s.paid);
+  expect("402 のあと支払い署名付きで呼び直す", out.ok && seen.length === 2 && !!second);
+  expect("呼び直しにも x-shop-client が残る", second?.client === `x402-precheck-mcp/${VERSION}`);
+}
 
 console.log(fails ? `\n${fails} 件失敗` : "\nすべて通過");
 process.exit(fails ? 1 : 0);

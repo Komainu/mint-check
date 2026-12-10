@@ -1,6 +1,9 @@
 import { OFFICIAL_USDC } from "x402-precheck";
 
 export const DEFAULT_SHOP_URL = "https://mint-check.xakahiro.workers.dev";
+/** Package version. Also sent to the shop as `x-shop-client` so the shop can tell MCP calls apart (self-declared, not proof). */
+export const VERSION = "0.1.3";
+export const CLIENT_HEADER = { "x-shop-client": `x402-precheck-mcp/${VERSION}` } as const;
 const ZERO = /^0x0{40}$/i;
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 
@@ -234,7 +237,7 @@ export async function callProduct(
   if (refused) return { ok: false, text: refused };
   let res: Response;
   try {
-    res = await cfg.paidFetch(url, { method: "GET" });
+    res = await cfg.paidFetch(url, { method: "GET", headers: { ...CLIENT_HEADER } });
   } catch (e) {
     return { ok: false, text: `Payment or request failed: ${(e as Error).message}` };
   }

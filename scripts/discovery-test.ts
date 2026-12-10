@@ -45,5 +45,10 @@ console.log(failed ? `\n${failed} 件失敗` : "\nすべて通過");
   expect("SKILL.md に支払いの方法と openapi", md.includes("PAYMENT-SIGNATURE") && md.includes("/openapi.json"));
   expect("Mint Check に保有者の偏りの補足と実在の例", md.includes("TOP_HOLDER_LARGE_SHARE") && md.includes("0x9e7a06c281355f60570e47a12650c89fe1d36ff3"));
   expect("先頭は SKILL の frontmatter", md.startsWith("---\nname: "));
+  // 2026-12-10（CMD-25）: MCP の使い方の節
+  expect("SKILL.md に MCP の導入（正しいパッケージ名）", md.includes("## Use it as an MCP server") && md.includes("npx -y @sankaku1128/x402-precheck-mcp"));
+  expect("SKILL.md に無料の x402_quick_check と上限の設定名", md.includes("x402_quick_check") && md.includes("X402_MAX_PER_CALL_USD") && md.includes("X402_MAX_TOTAL_USD"));
+  expect("頭の @sankaku1128/ がない導入設定が残っていない", !/npx -y x402-precheck-mcp\b/.test(md) && !md.includes('"-y", "x402-precheck-mcp"'));
+  expect("MCP の節は「How to pay」と「Tools」の間", md.indexOf("## How to pay") < md.indexOf("## Use it as an MCP server") && md.indexOf("## Use it as an MCP server") < md.indexOf("## Tools"));
 }
 process.exit(failed ? 1 : 0);

@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { PRODUCTS, Spending, callProduct, quickCheck, type FetchLike, type PaidConfig } from "./core.js";
+import { PRODUCTS, Spending, VERSION, callProduct, quickCheck, type FetchLike, type PaidConfig } from "./core.js";
 
-export const VERSION = "0.1.2";
+export { VERSION };
 
 export interface ServerOptions extends PaidConfig {
   /** Fetch used for the free quick check (unpaid). */

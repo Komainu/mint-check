@@ -15,7 +15,7 @@ import { buildManifest, buildRoutes, manifestPath, priceToBaseUnits, publicOrigi
 import { buildOpenApi, buildSkillMd, buildWellKnownX402 } from "../lib/shop/discovery";
 import { sharedResourceServer } from "../lib/shop/payment";
 import { readInput } from "../lib/shop/paid-route-core";
-import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "../lib/shop/query-log";
+import { describeTarget, nonceFromPaymentHeader, rememberTarget, withVia } from "../lib/shop/query-log";
 import { TTL_BY_SLUG, cacheKey, cached } from "../lib/shop/result-cache";
 import { getBuilderCode } from "../lib/shop/builder-code";
 import { setBackgroundRunner } from "../lib/shop/background";
@@ -147,7 +147,7 @@ function mountProduct(product: Product) {
     if ("error" in input) return c.json({ error: input.error }, 400);
     rememberTarget(
       nonceFromPaymentHeader(c.req.header("payment-signature") ?? c.req.header("x-payment") ?? null),
-      describeTarget(input),
+      withVia(describeTarget(input), c.req.header("x-shop-client") ?? null),
     );
     const { result, hit } = await cached(cacheKey(product.slug, input), () => product.run(input), {
       ttlMs: TTL_BY_SLUG[product.slug],

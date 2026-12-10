@@ -5,7 +5,7 @@
 import { x402ResourceServer } from "@x402/core/server";
 import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { saleFromSettlement, notionPageBody, writeSale, attachSalesLog, type Sale } from "../lib/shop/sales-log";
-import { describeTarget, nonceFromPaymentHeader, rememberTarget } from "../lib/shop/query-log";
+import { describeTarget, nonceFromPaymentHeader, rememberTarget, withVia } from "../lib/shop/query-log";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -76,6 +76,18 @@ function fakeFetch(status = 200, captured: Captured[] = []): typeof fetch {
   expect("巡回ウォレット（先頭と末尾）は「巡回」", crawl2.properties["区分"].select.name === "巡回");
   const near = notionPageBody({ ...s, payer: "0x82cef1cd" + "0".repeat(26) + "5a6f87" } as Sale, "ds-1", OWNER) as any;
   expect("末尾が違えば外部客のまま", near.properties["区分"].select.name === "外部客");
+  const eda6 = notionPageBody({ ...s, payer: "0xeda6e1203f26d0e68a0d57c10317ae03a093d776" } as Sale, "ds-1", OWNER) as any;
+  expect("CMD-22 で巡回と判明した 0xeda6…d776 は「巡回」（2026-12-10）", eda6.properties["区分"].select.name === "巡回");
+
+  console.log("\n## 経路の印 via=mcp（2026-12-10、CMD-25）");
+  expect("正しい見出しなら via=mcp を足す", withVia("0xNFT", "x402-precheck-mcp/0.1.3") === "0xNFT via=mcp");
+  expect("前後の空白は許す", withVia("0xNFT", " x402-precheck-mcp/1.20.0 ") === "0xNFT via=mcp");
+  expect("照会対象がなくても印だけ残す", withVia(null, "x402-precheck-mcp/0.1.3") === "via=mcp");
+  expect("見出しなしは今までどおり", withVia("0xNFT", null) === "0xNFT" && withVia("0xNFT", undefined) === "0xNFT");
+  expect("形の違う見出しは捨てる（外の文字を入れない）",
+    withVia("0xNFT", "x402-precheck-mcp/0.1.3; drop table") === "0xNFT" &&
+    withVia("0xNFT", "other-client/1.0.0") === "0xNFT" &&
+    withVia("0xNFT", "x402-precheck-mcp/latest") === "0xNFT");
 
   console.log("\n## 照会対象（2026-11-22）");
   expect("アドレスはそのまま", describeTarget({ address: "0xAbC", tokenId: null }) === "0xAbC");

@@ -10,6 +10,8 @@ import { publicOrigin, manifestPath } from "./catalog";
 
 /** 店の連絡先（SKILL.md と openapi.json に載せる） */
 export const CONTACT_EMAIL = "gemini322795@gmail.com";
+/** 店の MCP サーバーの npm パッケージ名（2026-12-10、CMD-25）。頭の @sankaku1128/ を省いた名前は npm に存在しない */
+export const MCP_PACKAGE = "@sankaku1128/x402-precheck-mcp";
 
 /** "$0.02" → "0.02" */
 export function priceToUsdString(price: string): string {
@@ -128,6 +130,14 @@ export function buildSkillMd(products: Product[]): string {
     "- Call the endpoint without payment, read the `PAYMENT-REQUIRED` header (402), sign, and retry with `PAYMENT-SIGNATURE`. Any x402 client works (for example `@x402/fetch`, Coinbase agentic wallet / Base MCP `initiate_x402_request`).",
     "- You are charged only for a 2xx answer. Invalid input returns 400 and is not charged.",
     `- Machine-readable list: ${publicOrigin()}/openapi.json`,
+    "",
+    // 2026-12-10 追加（CMD-25）: MCP サーバーとしての使い方。パッケージ名は頭の @sankaku1128/ まで必ず書く
+    "## Use it as an MCP server",
+    "",
+    `- Install: \`claude mcp add x402-precheck -- npx -y ${MCP_PACKAGE}\` (or add \`"command": "npx", "args": ["-y", "${MCP_PACKAGE}"]\` to \`mcpServers\` in Claude Desktop or Cursor).`,
+    "- `x402_quick_check` is free and needs no wallet: it reads an endpoint's 402 and flags a token that is not the official USDC, a zero or invalid payTo and other problems, without paying.",
+    "- The three paid tools below need `X402_PRIVATE_KEY`, the key of a separate small wallet holding a few dollars of USDC on Base. Spending limits default to $0.05 per call (`X402_MAX_PER_CALL_USD`) and $1 per server session (`X402_MAX_TOTAL_USD`).",
+    `- Details: https://www.npmjs.com/package/${MCP_PACKAGE}`,
     "",
     "## Tools",
     "",
