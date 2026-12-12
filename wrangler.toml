@@ -14,3 +14,11 @@ BASE_BUILDER_CODE = "bc_uzixj39i"
 
 [observability]
 enabled = true
+
+# Hyperliquid Funding Radar（2026-12-13〜）: 新規上場の記録の置き場所と、5分ごとの見回り。
+# id を書かないと、公開（wrangler deploy）のときに KV が自動で作られる（Wrangler の自動プロビジョニング）。
+[[kv_namespaces]]
+binding = "HL_RADAR"
+
+[triggers]
+crons = ["*/5 * * * *"]

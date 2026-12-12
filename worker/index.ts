@@ -21,6 +21,15 @@ import { getBuilderCode } from "../lib/shop/builder-code";
 import { setBackgroundRunner } from "../lib/shop/background";
 import { productPath, type Product } from "../lib/shop/types";
 import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
+import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
+import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
+
+type Bindings = { HL_RADAR?: KvLike };
+
+/** Hyperliquid Funding Radar の記録の置き場所（KV）を、バインディングがあるときだけつなぐ */
+function bindRadarStore(env: Bindings | undefined) {
+  if (env?.HL_RADAR && !getRadarStore()) setRadarStore(kvStore(env.HL_RADAR));
+}
 
 // 返事のあとの仕事（売上記録）は、そのリクエストの waitUntil で最後まで走らせる
 const requestCtx = new AsyncLocalStorage<ExecutionContext>();
@@ -29,10 +38,11 @@ setBackgroundRunner(task => {
   requestCtx.getStore()?.waitUntil(p);
 });
 
-const app = new Hono();
+const app = new Hono<{ Bindings: Bindings }>();
 
 app.use("*", async (c, next) => {
   if (!process.env.PUBLIC_ORIGIN) process.env.PUBLIC_ORIGIN = new URL(c.req.url).origin;
+  bindRadarStore(c.env);
   let ctx: ExecutionContext | undefined;
   try {
     ctx = c.executionCtx;
@@ -83,11 +93,22 @@ app.get("/api/health", async c => {
       host: "cloudflare-workers",
       builderCode: getBuilderCode() ?? (process.env.BASE_BUILDER_CODE ? "invalid" : "unset"),
       rpc: { base: host, blockNumber, latencyMs: Date.now() - started },
+      fundingRadar: await radarHealth(),
     },
     blockNumber !== null ? 200 : 503,
     { "cache-control": "no-store" },
   );
 });
+
+/** health 用: 新規上場の見回りが最後に動いた時刻（読むだけ。失敗しても health 全体は落とさない） */
+async function radarHealth() {
+  try {
+    const s = await getRadarStore()?.get();
+    return s ? { lastScanAt: new Date(s.updatedAt).toISOString(), watchingSince: new Date(s.watchingSince).toISOString() } : null;
+  } catch {
+    return null;
+  }
+}
 
 app.get("/api/products", c =>
   c.json({
@@ -126,6 +147,14 @@ for (const path of ["/SKILL.md", "/llms.txt", "/api/discovery/skill"])
     c.body(buildSkillMd(PRODUCTS), 200, { ...PUBLIC_HEADERS, "content-type": "text/markdown; charset=utf-8" }),
   );
 
+// Hyperliquid Funding Radar の無料の見本（上位3件）。料金所の外に置く
+app.get("/api/hyperliquid-funding-radar/sample", async c => {
+  const { result } = await cached("hyperliquid-funding-radar:sample", () =>
+    runRadarSample(`${publicOrigin()}/api/hyperliquid-funding-radar`),
+  );
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
 /** 商品1つ分の有料窓口。料金所（x402）を通った呼び出しだけ product.run まで届く */
 function mountProduct(product: Product) {
   const path = productPath(product);
@@ -161,4 +190,20 @@ for (const p of PRODUCTS) mountProduct(p);
 
 app.notFound(c => c.json({ error: "Not found." }, 404));
 
-export default app;
+/** 定期実行（wrangler.toml の crons、5分ごと）: Hyperliquid の全市場を読み、新規上場の記録を進める */
+async function scheduled(_event: unknown, env: Bindings, ctx: ExecutionContext) {
+  bindRadarStore(env);
+  const store = getRadarStore();
+  if (!store) {
+    console.error("[radar] HL_RADAR binding is missing");
+    return;
+  }
+  ctx.waitUntil(
+    refreshRadar(store)
+      .then(r => console.log("[radar]", JSON.stringify(r)))
+      .catch(e => console.error("[radar]", String(e))),
+  );
+}
+
+export { app };
+export default { fetch: app.fetch, request: app.request, scheduled };
