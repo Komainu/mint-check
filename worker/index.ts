@@ -23,12 +23,22 @@ import { productPath, type Product } from "../lib/shop/types";
 import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
 import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
+import { runStakeWatchSample } from "../lib/products/japan-large-holding-watch/product";
+import {
+  getStakeStore,
+  isStakeSyncTick,
+  kvStakeStore,
+  setStakeStore,
+  syncStakeWatch,
+  type KvLike as StakeKvLike,
+} from "../lib/products/japan-large-holding-watch/store";
 
 type Bindings = { HL_RADAR?: KvLike };
 
-/** Hyperliquid Funding Radar の記録の置き場所（KV）を、バインディングがあるときだけつなぐ */
+/** Hyperliquid Funding Radar と Japan Large Holding Watch の記録の置き場所（同じ KV、別の鍵）を、バインディングがあるときだけつなぐ */
 function bindRadarStore(env: Bindings | undefined) {
   if (env?.HL_RADAR && !getRadarStore()) setRadarStore(kvStore(env.HL_RADAR));
+  if (env?.HL_RADAR && !getStakeStore()) setStakeStore(kvStakeStore(env.HL_RADAR as unknown as StakeKvLike));
 }
 
 // 返事のあとの仕事（売上記録）は、そのリクエストの waitUntil で最後まで走らせる
@@ -94,6 +104,7 @@ app.get("/api/health", async c => {
       builderCode: getBuilderCode() ?? (process.env.BASE_BUILDER_CODE ? "invalid" : "unset"),
       rpc: { base: host, blockNumber, latencyMs: Date.now() - started },
       fundingRadar: await radarHealth(),
+      stakeWatch: await stakeHealth(),
     },
     blockNumber !== null ? 200 : 503,
     { "cache-control": "no-store" },
@@ -105,6 +116,25 @@ async function radarHealth() {
   try {
     const s = await getRadarStore()?.get();
     return s ? { lastScanAt: new Date(s.updatedAt).toISOString(), watchingSince: new Date(s.watchingSince).toISOString() } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** health 用: 大量保有報告書の同期の状態（読むだけ） */
+async function stakeHealth() {
+  try {
+    const m = await getStakeStore()?.getMeta();
+    if (!m) return { keySet: !!process.env.EDINET_API_KEY, lastSyncAt: null };
+    const days = Object.values(m.days);
+    return {
+      keySet: !!process.env.EDINET_API_KEY,
+      lastSyncAt: m.lastSyncAt ? new Date(m.lastSyncAt).toISOString() : null,
+      daysListed: days.length,
+      filings: days.reduce((n, d) => n + d.count, 0),
+      pending: days.reduce((n, d) => n + d.pending, 0),
+      lastError: m.lastError ? "yes" : null,
+    };
   } catch {
     return null;
   }
@@ -155,6 +185,14 @@ app.get("/api/hyperliquid-funding-radar/sample", async c => {
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 
+// Japan Large Holding Watch の無料の見本（直近3件）。料金所の外に置く
+app.get("/api/japan-large-holding-watch/sample", async c => {
+  const { result } = await cached("japan-large-holding-watch:sample", () =>
+    runStakeWatchSample(`${publicOrigin()}/api/japan-large-holding-watch`),
+  );
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
 /** 商品1つ分の有料窓口。料金所（x402）を通った呼び出しだけ product.run まで届く */
 function mountProduct(product: Product) {
   const path = productPath(product);
@@ -190,8 +228,12 @@ for (const p of PRODUCTS) mountProduct(p);
 
 app.notFound(c => c.json({ error: "Not found." }, 404));
 
-/** 定期実行（wrangler.toml の crons、5分ごと）: Hyperliquid の全市場を読み、新規上場の記録を進める */
-async function scheduled(_event: unknown, env: Bindings, ctx: ExecutionContext) {
+/**
+ * 定期実行（wrangler.toml の crons、5分ごと）:
+ * - Hyperliquid の全市場を読み、新規上場の記録を進める（毎回）
+ * - EDINET の大量保有報告書を同期する（10分に1回。鍵 EDINET_API_KEY がないときは何もしない）
+ */
+async function scheduled(event: { scheduledTime?: number } | undefined, env: Bindings, ctx: ExecutionContext) {
   bindRadarStore(env);
   const store = getRadarStore();
   if (!store) {
@@ -203,6 +245,15 @@ async function scheduled(_event: unknown, env: Bindings, ctx: ExecutionContext) 
       .then(r => console.log("[radar]", JSON.stringify(r)))
       .catch(e => console.error("[radar]", String(e))),
   );
+  const stake = getStakeStore();
+  const apiKey = process.env.EDINET_API_KEY;
+  if (stake && apiKey && isStakeSyncTick(event?.scheduledTime ?? Date.now())) {
+    ctx.waitUntil(
+      syncStakeWatch(stake, { apiKey })
+        .then(r => console.log("[stake]", JSON.stringify(r)))
+        .catch(e => console.error("[stake]", String(e))),
+    );
+  }
 }
 
 export { app };

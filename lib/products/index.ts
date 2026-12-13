@@ -6,8 +6,9 @@ import { mintCheck } from "./mint-check/product";
 import { x402SellerCheck } from "./x402-seller-check/product";
 import { tokenizedStockCheck } from "./tokenized-stock-check/product";
 import { hyperliquidFundingRadar } from "./hyperliquid-funding-radar/product";
+import { japanLargeHoldingWatch } from "./japan-large-holding-watch/product";
 
-export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar];
+export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, japanLargeHoldingWatch];
 
 export function findProduct(slug: string): Product | undefined {
   return PRODUCTS.find(p => p.slug === slug);
