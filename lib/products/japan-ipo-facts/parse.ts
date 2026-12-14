@@ -55,6 +55,7 @@ export interface IpoFacts {
     fiscalYearEnd: string | null;
     netSalesYen: number | null;
     netSalesPriorYen: number | null;
+    /** 日本基準は経常利益、IFRS は税引前利益 */
     ordinaryIncomeYen: number | null;
     netIncomeYen: number | null;
   };
@@ -174,26 +175,33 @@ export function parseIpoFacts(
     lockup = { days, excerpt: ex.slice(0, 600) };
   } else notMeasured.push({ item: "lockup", reason: "No lock-up section found in the special disclosure text." });
 
-  // 業績（構造化された要素。連結があれば連結、なければ単体）
-  const pick = (names: string[], ctx: string) => {
-    for (const n of names) {
-      for (const suffix of ["", "_NonConsolidatedMember"]) {
-        const r = rows.find(x => x.element.endsWith(":" + n) && x.context === ctx + suffix);
-        if (r && toNum(r.value) != null) return toNum(r.value);
+  // 業績（構造化された要素）。届出書では直近の決算期が Prior1YearDuration になることが多いので、新しい期から順に探す。
+  // 連結（接尾辞なし）を優先し、なければ単体（_NonConsolidatedMember）。
+  const PERIODS = ["CurrentYearDuration", "Prior1YearDuration", "Prior2YearDuration", "Prior3YearDuration", "Prior4YearDuration"];
+  const series = (names: string[]) => {
+    for (const suffix of ["", "_NonConsolidatedMember"]) {
+      for (const n of names) {
+        const vals = PERIODS.map(p => toNum(rows.find(x => x.element.endsWith(":" + n) && x.context === p + suffix)?.value));
+        const i = vals.findIndex(v => v != null);
+        if (i >= 0) return { latest: vals[i], prior: vals.slice(i + 1).find(v => v != null) ?? null, period: PERIODS[i] };
       }
     }
     return null;
   };
-  const SALES = ["NetSalesSummaryOfBusinessResults", "RevenueIFRSSummaryOfBusinessResults", "OperatingRevenue1SummaryOfBusinessResults"];
+  const SALES = ["NetSalesSummaryOfBusinessResults", "RevenueIFRSSummaryOfBusinessResults", "OperatingRevenue1SummaryOfBusinessResults", "NetSalesIFRSSummaryOfBusinessResults"];
+  const sales = series(SALES);
+  const ord = series(["OrdinaryIncomeLossSummaryOfBusinessResults", "ProfitLossBeforeTaxIFRSSummaryOfBusinessResults"]);
+  const ni = series([
+    "ProfitLossAttributableToOwnersOfParentSummaryOfBusinessResults",
+    "ProfitLossAttributableToOwnersOfParentIFRSSummaryOfBusinessResults",
+    "NetIncomeLossSummaryOfBusinessResults",
+  ]);
   const financials = {
     fiscalYearEnd: null as string | null,
-    netSalesYen: pick(SALES, "CurrentYearDuration"),
-    netSalesPriorYen: pick(SALES, "Prior1YearDuration"),
-    ordinaryIncomeYen: pick(["OrdinaryIncomeLossSummaryOfBusinessResults"], "CurrentYearDuration"),
-    netIncomeYen: pick(
-      ["ProfitLossAttributableToOwnersOfParentSummaryOfBusinessResults", "NetIncomeLossSummaryOfBusinessResults", "ProfitLossAttributableToOwnersOfParentIFRSSummaryOfBusinessResults"],
-      "CurrentYearDuration",
-    ),
+    netSalesYen: sales?.latest ?? null,
+    netSalesPriorYen: sales?.prior ?? null,
+    ordinaryIncomeYen: ord?.latest ?? null,
+    netIncomeYen: ni?.latest ?? null,
   };
   if (financials.netSalesYen == null) notMeasured.push({ item: "financials", reason: "Structured business-result figures were not found in this filing." });
 

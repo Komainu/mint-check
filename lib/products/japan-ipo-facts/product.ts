@@ -49,6 +49,7 @@ function brief(f: IpoFacts) {
 
 export async function runIpoFacts(input: Record<string, string | null>, now = Date.now()) {
   const code = (input.code ?? "").trim();
+  const q = (input.q ?? "").trim();
   if (code && !/^([0-9][0-9A-Z]{3}0?|E\d{5})$/i.test(code)) {
     return { status: 400, body: { error: `code must be a 4-character securities code (e.g. 249A) or an EDINET code (E12345). ${NOT_CHARGED}` } };
   }
@@ -74,18 +75,19 @@ export async function runIpoFacts(input: Record<string, string | null>, now = Da
     return { status: 200, body: { ...hit, ...meta } };
   }
   const today = new Date(now - 7 * 86_400_000).toISOString().slice(0, 10);
+  const norm = (t: string) => t.normalize("NFKC").toLowerCase().replace(/株式会社|\s/g, "");
   const list = companies
-    .filter(f => !f.listing.date || f.listing.date >= today)
+    .filter(f => (q ? norm(f.company).includes(norm(q)) : !f.listing.date || f.listing.date >= today))
     .sort((a, b) => (a.listing.date ?? "9999").localeCompare(b.listing.date ?? "9999"))
     .map(brief);
-  return { status: 200, body: { count: list.length, ipos: list, hint: "Call again with ?code=<securities code> for the full record.", ...meta } };
+  return { status: 200, body: { count: list.length, ipos: list, hint: "Call again with ?code=<edinetCode> for the full record.", ...meta } };
 }
 
 export const japanIpoFacts: Product = {
   slug: "japan-ipo-facts",
   serviceName: "Japan IPO Facts",
   description:
-    "Upcoming and recent Japanese IPOs (TSE, Nagoya, Fukuoka, Sapporo) from the official EDINET filings, in English-keyed JSON: listing date and market, book-building dates, price range and final offer price, new vs secondary vs over-allotment shares, absorption amount, share sold by funds, lock-up days, use of proceeds, latest sales and profit. No code = list; ?code= for one company. Facts only, no rating, not investment advice. Source: EDINET (FSA), PDL1.0.",
+    "Upcoming and recent Japanese IPOs (TSE, Nagoya, Fukuoka, Sapporo) from the official EDINET filings, in English-keyed JSON: listing date and market, book-building dates, price range and final offer price, new vs secondary vs over-allotment shares, absorption amount, share sold by funds, lock-up days, use of proceeds, latest sales and profit. No input = list; ?code= or ?q=name for one company. Facts only, no rating, not investment advice. Source: EDINET (FSA), PDL1.0.",
   tags: ["japan", "ipo", "equities", "edinet", "stock-market"],
   price: () => process.env.IPO_FACTS_PRICE || "$0.02",
 
@@ -95,9 +97,10 @@ export const japanIpoFacts: Product = {
       properties: {
         code: {
           type: "string",
-          description: "Optional. 4-character securities code (e.g. 249A) or EDINET code (E12345). Omit to list upcoming and recent IPOs.",
+          description: "Optional. EDINET code (E12345) or 4-character securities code (e.g. 249A; often absent before listing). Omit to list upcoming and recent IPOs.",
           pattern: "^([0-9][0-9A-Za-z]{3}0?|[Ee][0-9]{5})$",
         },
+        q: { type: "string", description: "Optional. Company name search (Japanese or romaji as filed), e.g. コスモルート." },
       },
     },
     outputExample: {
@@ -118,7 +121,8 @@ export const japanIpoFacts: Product = {
     inputs: {
       type: "object",
       properties: {
-        code: { type: "string", description: "Optional securities code or EDINET code; omit to list IPOs." },
+        code: { type: "string", description: "Optional EDINET code or securities code; omit to list IPOs." },
+        q: { type: "string", description: "Optional company name search." },
       },
     },
     outputs: {
