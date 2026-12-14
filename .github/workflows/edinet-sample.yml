@@ -55,7 +55,7 @@ jobs:
           docs = json.load(open("out/ipo-docs.json"))
           print("=== IPO docs ===")
           for d in docs: print(d["docID"], d["docTypeCode"], d["formCode"], d["ordinanceCode"], d["secCode"], d["submitDateTime"], d["filerName"], d["docDescription"], d["csvFlag"])
-          for z in sorted(glob.glob("out/*.csv.zip"))[:3]:
+          for z in sorted(glob.glob("out/*.csv.zip"))[:1]:
               print("=== CSV", z, "===")
               zf = zipfile.ZipFile(z)
               for name in zf.namelist():
@@ -65,7 +65,7 @@ jobs:
                   for row in csv.reader(io.StringIO(text), delimiter="\t"):
                       if len(row) < 9: continue
                       KEEP = ("NewIssuanceOfShares","SecondaryDistributionOfShares","ParticularsOfBookBuilding","AmountToRegister","UseOfNetProceeds","AmountOfNetProceeds","SpecialDisclosureAboutPublicOffering","MajorShareholders","ShareholdersInformation","StockListingInformation","LockUp","IssuedSharesTotalNumberOfSharesEtcTextBlock","BusinessResultsOfReportingCompany","InformationAboutShareholders","NoteOnShareholders")
-                      if not any(k in row[0] for k in KEEP): continue
+                      if "SummaryOfBusinessResults" not in row[0]: continue
                       v = row[8].replace("\n", " ")
                       print("@@", row[0], "|", row[2], "|", v[:6000])
           PY
