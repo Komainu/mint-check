@@ -36,7 +36,7 @@ jobs:
               time.sleep(0.3)
           json.dump(found, open("out/ipo-docs.json","w"), ensure_ascii=False, indent=1)
           print("found", len(found))
-          picked = [f for f in found if f["docTypeCode"] == "030" and f["csvFlag"] == "1"][:4]
+          picked = [f for f in found if f["csvFlag"] == "1" and f["docID"] in ("S100ZNH3","S100ZN5D")] + [f for f in found if f["docTypeCode"]=="030" and f["csvFlag"]=="1"][:1]
           for f in picked:
               for t, ext in ((5, "csv.zip"), (1, "xbrl.zip")):
                   url = f"{base}/documents/{f['docID']}?type={t}&Subscription-Key={key}"
@@ -55,7 +55,7 @@ jobs:
           docs = json.load(open("out/ipo-docs.json"))
           print("=== IPO docs ===")
           for d in docs: print(d["docID"], d["docTypeCode"], d["formCode"], d["ordinanceCode"], d["secCode"], d["submitDateTime"], d["filerName"], d["docDescription"], d["csvFlag"])
-          for z in sorted(glob.glob("out/*.csv.zip"))[:2]:
+          for z in sorted(glob.glob("out/*.csv.zip"))[:3]:
               print("=== CSV", z, "===")
               zf = zipfile.ZipFile(z)
               for name in zf.namelist():
@@ -64,7 +64,8 @@ jobs:
                   text = zf.read(name).decode("utf-16")
                   for row in csv.reader(io.StringIO(text), delimiter="\t"):
                       if len(row) < 9: continue
+                      KEEP = ("NewIssuanceOfShares","SecondaryDistributionOfShares","ParticularsOfBookBuilding","AmountToRegister","UseOfNetProceeds","AmountOfNetProceeds","SpecialDisclosureAboutPublicOffering","MajorShareholders","ShareholdersInformation","StockListingInformation","LockUp","IssuedSharesTotalNumberOfSharesEtcTextBlock","BusinessResultsOfReportingCompany","InformationAboutShareholders","NoteOnShareholders")
+                      if not any(k in row[0] for k in KEEP): continue
                       v = row[8].replace("\n", " ")
-                      lim = 700 if "TextBlock" in row[0] else 160
-                      print(" | ".join([row[0], row[1], row[2], row[6], v[:lim]]))
+                      print("@@", row[0], "|", row[2], "|", v[:6000])
           PY
