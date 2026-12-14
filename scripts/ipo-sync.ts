@@ -13,11 +13,14 @@ import { parseIpoFacts, type IpoFacts, type XbrlRow } from "../lib/products/japa
 export interface IpoData {
   version: 1;
   generatedAt: string;
+  /** 読み方を変えたら上げる。違えば全部読み直す */
+  parser?: number;
   source: string;
   companies: Record<string, IpoFacts>;
 }
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
+const PARSER = 2;
 const SOURCE = "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";
 
 /** EDINET の CSV（UTF-16、タブ区切り、"..." 囲み）を読む */
@@ -89,10 +92,11 @@ async function main() {
   const key = process.env.EDINET_API_KEY;
   if (!key) throw new Error("EDINET_API_KEY is not set");
   const prev: IpoData | null = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
-  const data: IpoData = { version: 1, generatedAt: "", source: SOURCE, companies: prev?.companies ?? {} };
+  const fresh = !prev || prev.parser !== PARSER;
+  const data: IpoData = { version: 1, parser: PARSER, generatedAt: "", source: SOURCE, companies: fresh ? {} : prev.companies };
 
-  // 初回は120日、以後は直近10日を見直す（訂正届出書が出るため）
-  const lookback = prev ? 10 : 120;
+  // 初回（と読み方を変えた時）は120日、以後は直近10日を見直す（訂正届出書が出るため）
+  const lookback = fresh ? 120 : 10;
   const today = new Date();
   const latest = new Map<string, DocMeta>();
   for (let i = 0; i < lookback; i++) {
