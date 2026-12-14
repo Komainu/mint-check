@@ -4,7 +4,7 @@ Base で x402 の有料 API（オンチェーンの点検）を売る店のリ�
 
 ## 何があるか
 
-- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar）。商品を足すときは `npm run new-product`
+- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check）。商品を足すときは `npm run new-product`
 - `lib/shop/` 料金所・売上記録（Notion へ自動で1行）・照会対象の記録・発見用ファイル（`/SKILL.md`・`/llms.txt`・`/openapi.json`・`/.well-known/x402`）
 - `worker/index.ts` 本番の入口（Cloudflare Workers、https://mint-check.xakahiro.workers.dev ）。Hyperliquid Funding Radar の新規上場の記録は KV（`HL_RADAR`）と5分ごとの定期実行（`scheduled`）で持つ。`app/` は旧 Vercel 版で同じ `lib/` を使う
 - `packages/x402-precheck/` 無料の部品（npm `x402-precheck`）

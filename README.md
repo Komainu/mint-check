@@ -144,6 +144,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.20.0（2026-12-14、未公開）6号商品 Base Token Check
+
+- 新商品 `GET /api/base-token-check?address=0x…`（$0.01）。Base の ERC-20 を買う前に、誰が何を変えられるかの事実を返す: オーナーの種類（放棄・単独の鍵・Safe と承認人数）、プロキシと実装先、Sourcify のソース公開、オーナーと作成者の保有割合、バイトコードの関数名から見たミント・一時停止・ブラックリスト・売買税の変更・取引の切替・保有上限・手数料の除外。保有者全体、流動性・LP のロック、売れるかどうか（ハニーポットの試算）は測らず notMeasured に書く。Mint Check の部品（オーナー判定・Safe・プロキシ・Sourcify）を使い回した。テスト `scripts/token-check-test.ts`（15項目）。
+
 ### x402-precheck-mcp 0.1.2（2026-12-06）
 
 - MCP の公式一覧（registry.modelcontextprotocol.io）に載せるため、mcpName を io.github.Komainu/x402-precheck-mcp に直した（一覧は GitHub の名前の大文字小文字を区別する）。一覧への登録は `.github/workflows/publish-mcp-registry.yml`（GitHub の OIDC、鍵なし）。`server.json` を追加。

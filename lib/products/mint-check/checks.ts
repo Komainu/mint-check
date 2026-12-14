@@ -225,7 +225,7 @@ function bytes32ToText(value: Hex): string {
 }
 
 /** Sourcify でソース公開状況と作成者を調べる（無料・登録不要） */
-async function lookupSourcify(address: Address): Promise<{
+export async function lookupSourcify(address: Address): Promise<{
   verified: boolean | null;
   deployer: Address | null;
   deployedBlock: number | null;
