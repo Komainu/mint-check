@@ -1,0 +1,55 @@
+# 7号（日本の IPO の届出書データ）を作るための見本の取り寄せ。この枝に push したときだけ動く（main では動かない）。
+# 鍵は GitHub Secrets の EDINET_API_KEY。鍵はログにも成果物にも出さない。取るのは公開の届出書だけ。
+name: edinet sample
+on:
+  push:
+    branches: [tools/edinet-sample]
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 直近90日の「有価証券届出書（新規公開時）」を探し、CSV と XBRL を取る
+        env:
+          KEY: ${{ secrets.EDINET_API_KEY }}
+        run: |
+          set -e
+          mkdir -p out
+          python3 - <<'PY'
+          import json, os, urllib.request, datetime, time
+          key = os.environ["KEY"]
+          base = "https://api.edinet-fsa.go.jp/api/v2"
+          found = []
+          d = datetime.date.today()
+          for i in range(90):
+              day = d - datetime.timedelta(days=i)
+              url = f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}"
+              try:
+                  j = json.load(urllib.request.urlopen(url, timeout=30))
+              except Exception as e:
+                  print("list failed", day, type(e).__name__); continue
+              for r in j.get("results") or []:
+                  desc = r.get("docDescription") or ""
+                  if r.get("docTypeCode") in ("030", "040") and "新規公開" in desc:
+                      found.append({k: r.get(k) for k in ("docID","submitDateTime","filerName","secCode","edinetCode","docTypeCode","formCode","ordinanceCode","docDescription","csvFlag","xbrlFlag","withdrawalStatus","parentDocID")})
+              time.sleep(0.3)
+          json.dump(found, open("out/ipo-docs.json","w"), ensure_ascii=False, indent=1)
+          print("found", len(found))
+          picked = [f for f in found if f["docTypeCode"] == "030" and f["csvFlag"] == "1"][:4]
+          for f in picked:
+              for t, ext in ((5, "csv.zip"), (1, "xbrl.zip")):
+                  url = f"{base}/documents/{f['docID']}?type={t}&Subscription-Key={key}"
+                  try:
+                      data = urllib.request.urlopen(url, timeout=60).read()
+                      open(f"out/{f['docID']}.{ext}", "wb").write(data)
+                      print("got", f["docID"], ext, len(data))
+                  except Exception as e:
+                      print("doc failed", f["docID"], t, type(e).__name__)
+          PY
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edinet-sample
+          path: out
+          retention-days: 3
