@@ -1,4 +1,4 @@
-# 新商品（公開買付 TOB）を作るための見本の取り寄せ。この枝に push したときだけ動く（main では動かない）。
+# 新商品（臨時報告書）を作るための見本の取り寄せ。この枝に push したときだけ動く（main では動かない）。
 # 鍵は GitHub Secrets の EDINET_API_KEY。鍵はログにも成果物にも出さない。取るのは公開の届出書だけ。
 name: edinet sample
 on:
@@ -18,48 +18,38 @@ jobs:
           import json, os, urllib.request, datetime, time, zipfile, io, csv, collections
           key = os.environ["KEY"]
           base = "https://api.edinet-fsa.go.jp/api/v2"
-          codes = {"240","250","260","270","280","290","300","310","320","330","340","350"}
           found = []
           d = datetime.date.today()
-          for i in range(45):
+          for i in range(10):
               day = d - datetime.timedelta(days=i)
               try:
                   j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
               except Exception as e:
                   print("list failed", day, type(e).__name__); continue
               for r in j.get("results") or []:
-                  if r.get("docTypeCode") in codes:
-                      found.append(r)
+                  if r.get("docTypeCode") in ("180","190"): found.append(r)
               time.sleep(0.25)
-          print("=== found", len(found), collections.Counter(r["docTypeCode"] for r in found))
-          for r in found[:80]:
-              print(r["docID"], r["docTypeCode"], r["formCode"], r["ordinanceCode"], r["submitDateTime"], r["filerName"], "|subj:", r.get("subjectEdinetCode"), r.get("issuerEdinetCode"), "|", r["docDescription"], "csv", r["csvFlag"], "sec", r["secCode"], "parent", r.get("parentDocID"))
-          KEEP = ("NameOfSubjectCompany","OverviewOfPurchase","PurposesOfPurchase","PeriodOfPurchase","PriceOfPurchase","NumberOfShareCertificatesEtcIntendedToPurchase","RatioOfNumberOfVotingRights","HoldingRatioOfShareCertificatesEtcAfterPurchaseEtc","FundEtcForPurchase","DateOfCommencementOfSettlement","FullNameOrNameOf","NameOfFiler","FilingDateCoverPage","DocumentTitleCoverPage","Opinion","TenderOfferPeriod","SuccessOrFailure","NumberOfShareCertificatesEtcAcquired","NameAndResidentialAddressOrLocationOfTenderOfferor","EDINETCodeDEI","SecurityCodeDEI","Withdraw","NumberNumberOfVotingRights","NumberOfVotingRights","AmendmentFlagDEI","ReasonForFiling","DescriptionsOfTermsSpecifiedInItemsOfArticle27134")
-          def dump(r):
+          print("=== found", len(found), collections.Counter((r["docTypeCode"], r["csvFlag"], r["ordinanceCode"], r["formCode"]) for r in found))
+          for r in found[:40]:
+              print("L", r["docID"], r["docTypeCode"], r["secCode"], r["filerName"], "|", r["docDescription"], "| csv", r["csvFlag"], "| parent", r.get("parentDocID"))
+          n = 0
+          for r in found:
+              if r["csvFlag"] != "1" or r["docTypeCode"] != "180": continue
               try:
                   data = urllib.request.urlopen(f"{base}/documents/{r['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
               except Exception as e:
-                  print("doc failed", r["docID"], type(e).__name__); return
+                  print("doc failed", type(e).__name__); continue
               zf = zipfile.ZipFile(io.BytesIO(data))
-              print("@@@BEGIN", r["docID"], r["docTypeCode"], r["edinetCode"], r.get("subjectEdinetCode"), r["submitDateTime"], r.get("parentDocID"))
-              for n in zf.namelist():
-                  if not n.endswith(".csv"): continue
-                  rows = list(csv.reader(io.StringIO(zf.read(n).decode("utf-16")), delimiter="\t"))
-                  for row in rows[1:]:
-                      if len(row) < 9 or not any(k in row[0] for k in KEEP): continue
-                      v = row[8].replace("\n"," ").replace("\r"," ")
+              print("@@@BEGIN", r["docID"], r["secCode"], r["filerName"], [x for x in zf.namelist() if x.endswith(".csv")])
+              for name in zf.namelist():
+                  if not name.endswith(".csv"): continue
+                  for row in list(csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"))[1:]:
+                      if len(row) < 9 or row[0].startswith("jpdei"): continue
+                      v = row[8].replace("\n", " ")
                       print("@@", row[0], "|", row[2], "|", v[:800])
-                      for k in range(800, len(v), 800): print("++" + v[k:k+800])
+                      for k in range(800, min(len(v), 4000), 800): print("++" + v[k:k+800])
               print("@@@END", r["docID"])
-          picked = [r for r in found if r["docID"] in ("S100ZNBL","S100ZNT3","S100ZNIC","S100ZO1B","S100ZL2Y")]
-          picked += [r for r in found if r["docTypeCode"]=="250"][:3] + [r for r in found if r["docTypeCode"]=="290"][:2]
-          picked += [r for r in found if r["docTypeCode"] in ("260",)][:1]
-          for r in picked: dump(r)
-          try:
-              z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen("https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip", timeout=60).read()))
-              print("codelist files", z.namelist())
-              t = z.read(z.namelist()[0]).decode("cp932")
-              for line in t.splitlines()[:4]: print("CL", line)
-          except Exception as e:
-              print("codelist failed", type(e).__name__, e)
+              n += 1
+              if n >= 12: break
+              time.sleep(0.3)
           PY
