@@ -1,0 +1,63 @@
+# 8号（日本の公開買付の届出書データ）を作るための見本の取り寄せ。この枝に push したときだけ動く（main では動かない）。
+# 鍵は GitHub Secrets の EDINET_API_KEY。鍵はログにも成果物にも出さない。取るのは公開の届出書だけ。
+name: tob sample
+on:
+  push:
+    branches: [tools/tob-sample]
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 直近60日の公開買付の書類（240〜310）を探し、CSV を取って中身をログに出す
+        env:
+          KEY: ${{ secrets.EDINET_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, datetime, time, zipfile, io, csv
+          key = os.environ["KEY"]
+          base = "https://api.edinet-fsa.go.jp/api/v2"
+          KEYS = ("docID","submitDateTime","filerName","edinetCode","secCode","subjectEdinetCode","issuerEdinetCode","docTypeCode","formCode","ordinanceCode","docDescription","csvFlag","xbrlFlag","withdrawalStatus","parentDocID","periodStart","periodEnd")
+          found = []
+          d = datetime.date.today()
+          for i in range(60):
+              day = d - datetime.timedelta(days=i)
+              try:
+                  j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
+              except Exception as e:
+                  print("list failed", day, type(e).__name__); continue
+              for r in j.get("results") or []:
+                  if r.get("docTypeCode") in ("240","250","260","270","280","290","300","310","320","330","340"):
+                      found.append({k: r.get(k) for k in KEYS})
+              time.sleep(0.25)
+          print("found", len(found))
+          print("=== DOCS ===")
+          for f in found:
+              print("##", "|".join(str(f[k]) for k in KEYS))
+          # 種類ごとに CSV が出ているものを1〜2件ずつ（府令の違いも見る）
+          picked, seen = [], {}
+          for f in found:
+              if f["csvFlag"] != "1" or f["withdrawalStatus"] == "1": continue
+              k = (f["docTypeCode"], f["ordinanceCode"])
+              if seen.get(k, 0) >= (2 if f["docTypeCode"] == "240" else 1): continue
+              seen[k] = seen.get(k, 0) + 1
+              picked.append(f)
+          for f in picked:
+              try:
+                  data = urllib.request.urlopen(f"{base}/documents/{f['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
+              except Exception as e:
+                  print("doc failed", f["docID"], type(e).__name__); continue
+              zf = zipfile.ZipFile(io.BytesIO(data))
+              print(f"=== CSV {f['docID']} {f['docTypeCode']} {f['ordinanceCode']} {f['formCode']} {f['filerName']} ===")
+              for name in zf.namelist():
+                  if not name.endswith(".csv"): continue
+                  print("--- file", name)
+                  text = zf.read(name).decode("utf-16")
+                  for row in csv.reader(io.StringIO(text), delimiter="\t"):
+                      if len(row) < 9 or ":" not in row[0]: continue
+                      v = row[8].replace("\n", " ").replace("\r", " ")
+                      print("@@", row[0], "|", row[2], "|", row[1], "|", v[:1500])
+              time.sleep(0.5)
+          PY
