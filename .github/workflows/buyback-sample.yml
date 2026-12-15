@@ -9,52 +9,28 @@ permissions:
 jobs:
   sample:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - name: 直近40日の自己株券買付状況報告書（220・230）を探し、約200件の CSV から読む項目をログに出す
+      - name: 読み取りが欠けた書類だけ、読む項目をログに出す（見本3）
         env:
           KEY: ${{ secrets.EDINET_API_KEY }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, datetime, time, zipfile, io, csv, collections
+          import os, urllib.request, time, zipfile, io, csv
           key = os.environ["KEY"]
           base = "https://api.edinet-fsa.go.jp/api/v2"
-          KEYS = ("docID","submitDateTime","filerName","edinetCode","secCode","docTypeCode","formCode","ordinanceCode","docDescription","csvFlag","xbrlFlag","pdfFlag","withdrawalStatus","parentDocID","periodStart","periodEnd")
-          found = []
-          perday = collections.Counter()
-          d = datetime.date.today()
-          for i in range(40):
-              day = d - datetime.timedelta(days=i)
+          for doc in ["S100ZLX3","S100ZLJD","S100ZMP0","S100ZLTD","S100ZL0N","S100ZN8B","S100ZMZ2","S100ZLCX","S100ZL0S"]:
               try:
-                  j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
+                  data = urllib.request.urlopen(f"{base}/documents/{doc}?type=5&Subscription-Key={key}", timeout=60).read()
               except Exception as e:
-                  print("list failed", day, type(e).__name__); continue
-              for r in j.get("results") or []:
-                  if r.get("docTypeCode") in ("220","230"):
-                      found.append({k: r.get(k) for k in KEYS})
-                      perday[str(day)] += 1
-              time.sleep(0.25)
-          print("found", len(found))
-          print("per day", sorted(perday.items()))
-          print("csvFlag", collections.Counter(f["csvFlag"] for f in found), "xbrlFlag", collections.Counter(f["xbrlFlag"] for f in found), "types", collections.Counter((f["docTypeCode"], f["formCode"], f["ordinanceCode"]) for f in found))
-          print("=== DOCS (first 60) ===")
-          for f in found[:60]:
-              print("##", "|".join(str(f[k]) for k in KEYS))
-          # 見本2: 書式の揺れを見るため、220 を約200件（4件に1件）と 253000・230 の全部から、読む項目だけを出す
-          picks = [f for f in found if f["formCode"] == "170000"][::4] + [f for f in found if f["formCode"] != "170000"]
-          for f in picks:
-              try:
-                  data = urllib.request.urlopen(f"{base}/documents/{f['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
-              except Exception as e:
-                  print("doc failed", f["docID"], type(e).__name__); continue
+                  print("doc failed", doc, type(e).__name__); continue
               zf = zipfile.ZipFile(io.BytesIO(data))
-              print(f"=== DOC {f['docID']} {f['docTypeCode']} {f['formCode']} {f['ordinanceCode']} {f['secCode']} {f['filerName']} parent={f['parentDocID']}")
+              print(f"=== DOC {doc}")
               for name in zf.namelist():
                   if not name.endswith(".csv"): continue
                   for row in csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"):
                       if len(row) < 9: continue
-                      if any(k in row[0] for k in ("AcquisitionsBy", "HoldingOf", "Disposals", "ReportingPeriod", "ClassesOfShares", "Investment", "Unit")) or f["formCode"] != "170000":
-                          v = row[8].replace("\n", " ").replace("\r", " ")
-                          print("@@", row[0], "|", row[2], "|", v[:6000])
+                      v = row[8].replace("\n", " ").replace("\r", " ")
+                      print("@@", row[0], "|", row[2], "|", v[:6000])
               time.sleep(0.3)
           PY
