@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: 直近40日の自己株券買付状況報告書（220・230）を探し、数件の CSV の項目をすべてログに出す
+      - name: 直近40日の自己株券買付状況報告書（220・230）を探し、約200件の CSV から読む項目をログに出す
         env:
           KEY: ${{ secrets.EDINET_API_KEY }}
         run: |
@@ -40,39 +40,21 @@ jobs:
           print("=== DOCS (first 60) ===")
           for f in found[:60]:
               print("##", "|".join(str(f[k]) for k in KEYS))
-          # 見本: 220 を5件・230 を2件、CSV の全項目を出す（値は長いものを切る）
-          picks = [f for f in found if f["docTypeCode"] == "220" and f["csvFlag"] == "1"][:5] + [f for f in found if f["docTypeCode"] == "230" and f["csvFlag"] == "1"][:2]
-          elems = collections.Counter()
+          # 見本2: 書式の揺れを見るため、220 を約200件（4件に1件）と 253000・230 の全部から、読む項目だけを出す
+          picks = [f for f in found if f["formCode"] == "170000"][::4] + [f for f in found if f["formCode"] != "170000"]
           for f in picks:
               try:
                   data = urllib.request.urlopen(f"{base}/documents/{f['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
               except Exception as e:
                   print("doc failed", f["docID"], type(e).__name__); continue
               zf = zipfile.ZipFile(io.BytesIO(data))
-              print(f"=== CSV {f['docID']} {f['docTypeCode']} {f['formCode']} {f['filerName']} {f['secCode']} parent={f['parentDocID']} files={zf.namelist()} ===")
-              for name in zf.namelist():
-                  if not name.endswith(".csv"): continue
-                  text = zf.read(name).decode("utf-16")
-                  for row in csv.reader(io.StringIO(text), delimiter="\t"):
-                      if len(row) < 9: continue
-                      v = row[8].replace("\n", " ").replace("\r", " ")
-                      print("@@", row[0], "|", row[1][:60], "|", row[2], "|", row[3], "|", row[4], "|", row[5], "|", row[6], "|", row[7], "|", v[:1500])
-              time.sleep(0.4)
-          # 全件の CSV で項目の出現数を数える（最大60件）
-          for f in [f for f in found if f["csvFlag"] == "1"][:60]:
-              try:
-                  data = urllib.request.urlopen(f"{base}/documents/{f['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
-              except Exception as e:
-                  continue
-              zf = zipfile.ZipFile(io.BytesIO(data))
-              seen = set()
+              print(f"=== DOC {f['docID']} {f['docTypeCode']} {f['formCode']} {f['ordinanceCode']} {f['secCode']} {f['filerName']} parent={f['parentDocID']}")
               for name in zf.namelist():
                   if not name.endswith(".csv"): continue
                   for row in csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"):
-                      if len(row) >= 9: seen.add(row[0])
-              elems.update(seen)
+                      if len(row) < 9: continue
+                      if any(k in row[0] for k in ("AcquisitionsBy", "HoldingOf", "Disposals", "ReportingPeriod", "ClassesOfShares", "Investment", "Unit")) or f["formCode"] != "170000":
+                          v = row[8].replace("\n", " ").replace("\r", " ")
+                          print("@@", row[0], "|", row[2], "|", v[:6000])
               time.sleep(0.3)
-          print("=== ELEMENT COUNTS ===")
-          for e, c in elems.most_common():
-              print("%%", c, e)
           PY
