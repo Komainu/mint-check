@@ -6,7 +6,7 @@ import { normalizeCode } from "./parse";
 import { jstDay, shiftDay, type DayRecord, type Filing, type ReportType, type StakeMeta } from "./store";
 
 /** 当日の一覧がこれより古ければ、記録が止まっているとみなす */
-export const STALE_MS = 3 * 3_600_000;
+export const STALE_MS = 6 * 3_600_000;
 
 export const DISCLAIMER =
   "Facts summarized from public filings under Japan's large shareholding (5%) rule. Not investment advice. Check the original filing before acting.";
@@ -102,7 +102,10 @@ export function buildWatch(meta: StakeMeta, days: DayRecord[], q: Query, now: nu
   const all = days.flatMap(d => d.filings);
   const hits = all.filter(f => matches(f, q)).sort((a, b) => (b.submitDateTime ?? "").localeCompare(a.submitDateTime ?? ""));
   const win = windowDays(now, q.days);
-  const changes = hits.map(f => present(f)).filter(p => p.changePct !== null);
+  // 増減だけ数える（全件を present しない。Workers の CPU を節約）
+  const changes = hits
+    .map(f => (f.report && f.report.totalRatioPct !== null && f.report.previousTotalRatioPct !== null ? f.report.totalRatioPct - f.report.previousTotalRatioPct : null))
+    .filter((c): c is number => c !== null && Math.abs(c) >= 0.005);
   return {
     checkedAt: new Date(now).toISOString(),
     filter: { code: q.code, filer: q.filer, days: q.days, type: q.type, limit: q.limit },
@@ -112,8 +115,8 @@ export function buildWatch(meta: StakeMeta, days: DayRecord[], q: Query, now: nu
       new: hits.filter(f => f.reportType === "new").length,
       change: hits.filter(f => f.reportType === "change").length,
       amendment: hits.filter(f => f.reportType === "amendment").length,
-      increases: changes.filter(p => p.changePct! > 0).length,
-      decreases: changes.filter(p => p.changePct! < 0).length,
+      increases: changes.filter(c => c > 0).length,
+      decreases: changes.filter(c => c < 0).length,
       // 証券コードや名前で絞ると、まだ中身を読んでいない書類は当たらない
       notYetParsedInWindow: all.filter(f => f.parse === "pending").length,
     },

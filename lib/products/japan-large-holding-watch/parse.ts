@@ -95,8 +95,8 @@ export function parseReport(table: string[][]): ParsedReport {
     if (v === null) continue;
     if (IS.previousRatio(r)) h.previousRatioPct ??= toPct(v);
     else if (IS.ratio(r)) h.ratioPct ??= toPct(v);
-    else if (IS.purpose(r)) h.purpose ??= v.slice(0, 400);
-    else if (IS.proposals(r)) h.importantProposals ??= v.slice(0, 400);
+    else if (IS.purpose(r)) h.purpose ??= v.slice(0, 200);
+    else if (IS.proposals(r)) h.importantProposals ??= v.slice(0, 200);
     else if (IS.holderName(r)) h.name ??= v;
     holders.set(k, h);
   }

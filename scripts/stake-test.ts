@@ -18,9 +18,7 @@ import { csvRowsFromZip, decodeCsvText, parseTsv } from "../lib/products/japan-l
 import { normalizeCode, parseReport, toPct } from "../lib/products/japan-large-holding-watch/parse";
 import {
   classify,
-  isStakeSyncTick,
   jstDay,
-  kvStakeStore,
   memoryStakeStore,
   setStakeStore,
   shiftDay,
@@ -28,6 +26,11 @@ import {
 } from "../lib/products/japan-large-holding-watch/store";
 import { japanLargeHoldingWatch, runStakeWatch, runStakeWatchSample } from "../lib/products/japan-large-holding-watch/product";
 import type { FetchLike } from "../lib/products/japan-large-holding-watch/edinet";
+import { setStakeLoader } from "../lib/products/japan-large-holding-watch/data";
+import { readFiles, runStakeSync, STAKE_PARSER, writeFiles } from "./stake-sync";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildRoutes } from "../lib/shop/catalog";
 import { productPath } from "../lib/shop/types";
 
@@ -243,7 +246,6 @@ async function main() {
       classify({ docTypeCode: "350", docDescription: "変更報告書（特例対象株券等）" }).reportType === "change" &&
       classify({ docTypeCode: "350", docDescription: "変更報告書（特例対象株券等）" }).special &&
       classify({ docTypeCode: "360", docDescription: "訂正報告書（大量保有報告書・変更報告書）" }).reportType === "amendment");
-    expect("10分に1回だけ同期する", isStakeSyncTick(0) && !isStakeSyncTick(300_000) && isStakeSyncTick(600_000));
   }
 
   console.log("\n## 3. 同期");
@@ -309,7 +311,11 @@ async function main() {
   console.log("\n## 4. 有料の本体");
   {
     setStakeStore(null);
-    expect("置き場所がなければ 503", (await runStakeWatch({}, { now: () => T0 })).status === 503);
+    setStakeLoader(async () => {
+      throw new Error("offline");
+    });
+    expect("記録（stake.json）が読めなければ 503", (await runStakeWatch({}, { now: () => T0 })).status === 503);
+    setStakeLoader(null);
     setStakeStore(memoryStakeStore());
     expect("同期前は 503", (await runStakeWatch({}, { now: () => T0 })).status === 503);
     setStakeStore(store);
@@ -336,8 +342,8 @@ async function main() {
     expect("既定は7日", ((await runStakeWatch({}, { now: () => tNow })).body as any).window.from === shiftDay(TODAY, -6));
     for (const bad of <Record<string, string>[]>[{ code: "12" }, { days: "31" }, { days: "0" }, { type: "buy" }, { limit: "51" }, { filer: "x".repeat(81) }])
       expect(`入力の誤りは 400（${JSON.stringify(bad)}）`, (await runStakeWatch(bad, { now: () => tNow })).status === 400);
-    const stale = await runStakeWatch({}, { now: () => tNow + 4 * 3_600_000 });
-    expect("同期が3時間以上止まっていたら 503", stale.status === 503 && String((stale.body as any).error).includes("not charged"));
+    const stale = await runStakeWatch({}, { now: () => tNow + 7 * 3_600_000 });
+    expect("同期が6時間以上止まっていたら 503", stale.status === 503 && String((stale.body as any).error).includes("not charged"));
   }
 
   console.log("\n## 5. 無料の見本");
@@ -348,7 +354,11 @@ async function main() {
     expect("見本は直近の読めた3件まで", s.status === 200 && sb.latest.length === 2 && sb.latest[0].docID === "S100AAA2");
     expect("7日分の件数と有料の案内", sb.filingsLast7Days === 4 && sb.paid.price === "$0.01" && sb.watch.upToDate === true);
     setStakeStore(null);
-    expect("置き場所がなければ見本も 503", (await runStakeWatchSample("x")).status === 503);
+    setStakeLoader(async () => {
+      throw new Error("offline");
+    });
+    expect("記録が読めなければ見本も 503", (await runStakeWatchSample("x")).status === 503);
+    setStakeLoader(null);
   }
 
   console.log("\n## 6. 偽の支払いで料金所を通す");
@@ -411,66 +421,89 @@ async function main() {
     const pb = (await paid.json()) as any;
     expect(`支払いありは 200（status ${paid.status}）`, paid.status === 200 && pb.filings?.length === 1);
     expect("200 のときは決済する", log.verify === 1 && log.settle === 1);
-    now += 5 * 3_600_000;
+    now += 7 * 3_600_000;
     const down = await app.request(url, { headers: { "payment-signature": header } });
     expect("同期が止まっていたら 503 で決済しない", down.status === 503 && log.settle === 1);
     setStakeStore(null);
   }
 
-  console.log("\n## 7. Workers の入口");
+  console.log("\n## 7. Actions のデータ作り（枝 stake-data のファイル）");
   {
-    const realFetch = globalThis.fetch;
     const world = edinetWorld();
-    world.lists.set(jstDay(Date.now()), [doc("S100WWW1", jstDay(Date.now()), "09:30")]);
+    world.lists.set(TODAY, [doc("S100WWW1", TODAY, "09:30")]);
+    world.lists.set(shiftDay(TODAY, -20), [doc("S100WWW2", shiftDay(TODAY, -20), "14:00", { docDescription: "大量保有報告書" })]);
     world.zips.set("S100WWW1", await reportZip({ issuer: "株式会社ワーカー", code: "99990", total: "0.0700", prev: "0.0600", holders: [["Worker Fund", "0.0700", "0.0600"]] }));
-    globalThis.fetch = (async (input: unknown, init?: unknown) => {
-      const u = String(input instanceof Request ? input.url : input);
-      if (u.startsWith("https://api.edinet-fsa.go.jp/")) return world.f(u, init as never) as never;
-      if (u.startsWith("https://api.hyperliquid.xyz/")) throw new Error("not in this test");
-      return realFetch(input as never, init as never);
-    }) as typeof fetch;
+    world.zips.set("S100WWW2", await reportZip({ issuer: "株式会社ふるい", code: "11110", total: "0.0510", prev: "", holders: [["Old Fund", "0.0510", ""]] }));
+    const opts = { apiKey: "k", fetchImpl: world.f, now: () => T0, pauseMs: 0 };
+    const first = await runStakeSync(null, opts);
+    // フォルダに書いて読み戻す（Actions と同じ道筋）
+    const dir = mkdtempSync(join(tmpdir(), "stake-"));
+    writeFiles(dir, first.files);
+    const files = readFiles(dir)!;
+    expect("1回で31日分の一覧を読む", Object.keys(files.index.meta.days).length === 31 && world.calls.list === 31);
+    expect("書類を全部読む", world.calls.doc === 2 && first.result.parsed === 2 && first.result.pending === 0);
+    expect("出典・読み方の版・時刻を書く", files.index.source.includes("PDL1.0") && files.index.parser === STAKE_PARSER && files.index.generatedAt === new Date(T0).toISOString());
+    expect("書類がある日だけ日のファイルを書く", Object.keys(files.days).length === 2 && readdirSync(join(dir, "days")).length === 2);
+    expect("日のファイルの中身", files.days[TODAY].filings[0].report!.issuerCode === "9999" && files.days[shiftDay(TODAY, -20)].filings[0].report!.totalRatioPct === 5.1);
+    const second = await runStakeSync(files, { ...opts, now: () => T0 + 3_600_000 });
+    expect("2回目は今日と昨日だけ読み、読んだ書類は読み直さない", world.calls.list === 33 && world.calls.doc === 2 && Object.keys(second.files.index.meta.days).length === 31 && Object.keys(second.files.days).length === 2);
+    const reset = await runStakeSync({ ...files, index: { ...files.index, parser: STAKE_PARSER + 1 } }, opts);
+    expect("読み方の版が違えば全部読み直す", world.calls.doc === 4 && Object.keys(reset.files.index.meta.days).length === 31);
+    world.setFailList(true);
+    const down = await runStakeSync(files, { ...opts, now: () => T0 + 2 * 3_600_000 });
+    expect("一覧が読めなければ最終同期の時刻は進まない", down.files.index.meta.lastSyncAt === T0 && !!down.files.index.meta.lastError && !down.files.index.meta.lastError.includes("Subscription-Key"));
+    world.setFailList(false);
+    // 古い日は消える
+    writeFiles(dir, { index: files.index, days: { [TODAY]: files.days[TODAY] } });
+    expect("書き直すと前の日のファイルは残らない", readdirSync(join(dir, "days")).length === 1);
+    rmSync(dir, { recursive: true, force: true });
+
+    console.log("\n## 8. Workers の入口（meta.json と日のファイルを読む）");
+    setStakeStore(null);
+    const reads: string[] = [];
+    const fresh = { ...files.index, meta: { ...files.index.meta, lastSyncAt: Date.now(), days: {} as Record<string, any> } };
+    // 今日を基準に日付をずらした記録（Workers は今の時刻で動くため）
+    const realToday = jstDay(Date.now());
+    const shifted: Record<string, any> = {};
+    for (const [d, st] of Object.entries(files.index.meta.days)) {
+      const off = Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${TODAY}T00:00:00Z`)) / 86_400_000);
+      const nd = shiftDay(realToday, off);
+      fresh.meta.days[nd] = st;
+      if (files.days[d]) shifted[nd] = { ...files.days[d], date: nd };
+    }
+    setStakeLoader(async path => {
+      reads.push(path);
+      if (path === "meta.json") return JSON.parse(JSON.stringify(fresh));
+      const m = path.match(/^days\/(.+)\.json$/);
+      if (m && shifted[m[1]]) return JSON.parse(JSON.stringify(shifted[m[1]]));
+      throw new Error("HTTP 404");
+    });
     try {
-      setStakeStore(null);
-      const kvData = new Map<string, string>();
-      const ttl = new Map<string, number>();
-      const kv = {
-        async get(k: string) {
-          const v = kvData.get(k);
-          return v ? JSON.parse(v) : null;
-        },
-        async put(k: string, v: string, o?: { expirationTtl?: number }) {
-          kvData.set(k, v);
-          if (o?.expirationTtl) ttl.set(k, o.expirationTtl);
-        },
-      };
       const { default: worker } = await import("../worker/index");
-      const waits: Promise<unknown>[] = [];
-      const ctx = { waitUntil: (p: Promise<unknown>) => waits.push(p.catch(() => undefined)), passThroughOnException() {} } as never;
-      delete process.env.EDINET_API_KEY;
-      await worker.scheduled({ scheduledTime: 0 }, { HL_RADAR: kv }, ctx);
-      await Promise.all(waits);
-      expect("鍵がなければ同期しない", world.calls.list === 0 && !kvData.has("stake-meta-v1"));
-      process.env.EDINET_API_KEY = "k-worker";
-      await worker.scheduled({ scheduledTime: 300_000 }, { HL_RADAR: kv }, ctx);
-      await Promise.all(waits);
-      expect("10分に1回の回でなければ同期しない", world.calls.list === 0);
-      await worker.scheduled({ scheduledTime: 600_000 }, { HL_RADAR: kv }, ctx);
-      await Promise.all(waits);
-      const meta = await kvStakeStore(kv as never).getMeta();
-      expect("定期実行で KV に記録が入る", !!meta && meta.lastSyncAt > 0 && world.calls.doc === 1);
-      expect("日の記録には期限（40日）を付ける", [...ttl.entries()].some(([k, v]) => k.startsWith("stake-day-v1:") && v === 40 * 86_400));
+      const ctx = { waitUntil() {}, passThroughOnException() {} } as never;
       const origin = "https://ai-agent-shop.example.workers.dev";
-      const env = { HL_RADAR: kv };
+      const env = {};
       const sample = await worker.fetch(new Request(`${origin}/api/japan-large-holding-watch/sample`), env as never, ctx);
       const sb = (await sample.json()) as any;
-      expect(`見本は支払いなしで 200（status ${sample.status}）`, sample.status === 200 && sb.latest[0]?.issuer?.code === "9999");
+      expect(`見本は支払いなしで 200（status ${sample.status}）`, sample.status === 200 && sb.latest[0]?.issuer?.code === "9999" && sb.watch.upToDate === true);
+      expect("見本は meta と7日以内の書類がある日だけ読む", reads.join() === `meta.json,days/${realToday}.json`);
+      const wide = await runStakeWatch({ days: "30" });
+      expect(`30日なら20日前の日も読む（status ${wide.status}）`, wide.status === 200 && (wide.body as any).filings.length === 2 && reads.length === 3);
+      await runStakeWatch({ days: "30" });
+      expect("読んだファイルは使い回す", reads.length === 3);
       const products = (await (await worker.fetch(new Request(`${origin}/api/products`), env as never, ctx)).json()) as any;
       expect("商品一覧に載る", products.products.some((x: any) => x.slug === "japan-large-holding-watch"));
       const m = (await (await worker.fetch(new Request(`${origin}/.well-known/ai-tool/japan-large-holding-watch.json`), env as never, ctx)).json()) as any;
       expect("マニフェストがある", m.name === "Japan Large Holding Watch" && m.endpoint === `${origin}/api/japan-large-holding-watch`);
+      // 日のファイルが読めなければ課金しない
+      setStakeLoader(async path => {
+        if (path === "meta.json") return JSON.parse(JSON.stringify(fresh));
+        throw new Error("HTTP 404");
+      });
+      const broken = await runStakeWatch({ days: "7" });
+      expect("日のファイルが読めなければ 503", broken.status === 503 && String((broken.body as any).error).includes("not charged"));
     } finally {
-      globalThis.fetch = realFetch;
-      delete process.env.EDINET_API_KEY;
+      setStakeLoader(null);
       setStakeStore(null);
     }
   }

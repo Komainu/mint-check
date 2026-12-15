@@ -4,12 +4,14 @@
  * Bazaar に日本株データの店は客が多いが、証券コードで5%ルールの届出を返す店はなかった。
  * 公開後に説明・タグ・入出力・価格を変えたら manifest.version を上げ、OpenSea の記録も更新すること。
  *
- * データ: 金融庁 EDINET API v2（PDL1.0。出典と加工の表示を返事に入れる）。鍵は Secret の EDINET_API_KEY。
- * 店の定期実行（10分に1回）が書類一覧と書類の CSV を読み、KV に記録する。呼び出しは記録を読むだけ。
- * 記録が止まっている・まだ溜まっていないときは 503（課金なし）。
+ * データ: 金融庁 EDINET API v2（PDL1.0。出典と加工の表示を返事に入れる）。
+ * GitHub Actions（.github/workflows/stake-data.yml、1時間ごと、Secrets の EDINET_API_KEY）が書類一覧と CSV を読み、
+ * 枝 stake-data の stake.json に書く。この商品はその JSON を読むだけ（Workers の CPU 制限のため。7号と同じ作り）。
+ * 記録が読めない・止まっている・まだ溜まっていないときは 503（課金なし）。
  */
 import type { Product, ProductResult } from "@/lib/shop/types";
-import { getStakeStore, type DayRecord } from "./store";
+import { loadStakeStore } from "./data";
+import type { DayRecord, StakeStore } from "./store";
 import { buildSample, buildWatch, coverage, parseQuery, syncHealth, windowDays } from "./watch";
 
 const NOT_CHARGED = "You were not charged.";
@@ -103,8 +105,7 @@ export const japanLargeHoldingWatch: Product = {
   },
 };
 
-async function readWindow(days: string[]): Promise<DayRecord[]> {
-  const store = getStakeStore()!;
+async function readWindow(store: StakeStore, days: string[]): Promise<DayRecord[]> {
   const recs = await Promise.all(days.map(d => store.getDay(d)));
   return recs.filter((r): r is DayRecord => r !== null);
 }
@@ -115,9 +116,13 @@ export async function runStakeWatch(input: Record<string, string | null>, deps: 
   if (!parsed.ok) return { status: 400, body: { error: `${parsed.error} ${NOT_CHARGED}` } };
   const q = parsed.q;
 
-  const store = getStakeStore();
-  if (!store) return { status: 503, body: { error: `The filing watch is not available on this host. ${NOT_CHARGED}` } };
   const now = (deps.now ?? Date.now)();
+  let store: StakeStore;
+  try {
+    store = await loadStakeStore(now);
+  } catch {
+    return { status: 503, body: { error: `The filing data could not be read. ${NOT_CHARGED}` } };
+  }
   try {
     const meta = await store.getMeta();
     const health = syncHealth(meta, now);
@@ -127,7 +132,7 @@ export async function runStakeWatch(input: Record<string, string | null>, deps: 
       const hint = cov.readyDays > 0 ? ` Try days=${cov.readyDays} or less.` : "";
       return { status: 503, body: { error: `History is still being built; only the last ${cov.readyDays} day(s) are ready.${hint} ${NOT_CHARGED}` } };
     }
-    const days = await readWindow(windowDays(now, q.days));
+    const days = await readWindow(store, windowDays(now, q.days));
     return { status: 200, body: buildWatch(meta!, days, q, now) };
   } catch {
     return { status: 503, body: { error: `The filing watch could not be read. ${NOT_CHARGED}` } };
@@ -137,11 +142,10 @@ export async function runStakeWatch(input: Record<string, string | null>, deps: 
 /** 無料の見本: 直近に読めた3件と、7日分の件数 */
 export async function runStakeWatchSample(paidUrl: string, deps: { now?: () => number } = {}): Promise<ProductResult> {
   const now = (deps.now ?? Date.now)();
-  const store = getStakeStore();
-  if (!store) return { status: 503, body: { error: "The filing watch is not available on this host." } };
   try {
+    const store = await loadStakeStore(now);
     const meta = await store.getMeta();
-    const days = await readWindow(windowDays(now, 7));
+    const days = await readWindow(store, windowDays(now, 7));
     return { status: 200, body: buildSample(meta, days, now, paidUrl, price()) };
   } catch {
     return { status: 503, body: { error: "The filing watch could not be read." } };

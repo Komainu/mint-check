@@ -1,0 +1,44 @@
+# 5号 Japan Large Holding Watch のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）から
+# 大量保有報告書・変更報告書を読み、枝 stake-data（meta.json と days/日付.json）に書く。店はそれを読むだけ。
+# 出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: stake data
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product5-japan-large-holding-watch]
+    paths: ["scripts/stake-sync.ts", "lib/products/japan-large-holding-watch/**", ".github/workflows/stake-data.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: stake-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin stake-data; then git archive FETCH_HEAD | tar -x -C data || true; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/stake-sync.ts data
+      - name: 枝 stake-data に書く
+        run: |
+          cd data
+          git init -q -b stake-data
+          git config user.name "stake-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "stake data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" stake-data

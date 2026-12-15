@@ -144,6 +144,20 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.22.0（2026-12-15、未公開）5号商品 Japan Large Holding Watch
+
+- 新商品 `GET /api/japan-large-holding-watch`（$0.01）。日本の大量保有報告書・変更報告書（5%ルールの届出）を、金融庁 EDINET から読んで返す。発行者名と証券コード、提出者、報告書の種類、保有割合の今と直前と増減、提出者ごとの割合・保有目的・重要提案行為等、報告義務発生日、書類へのリンク。`code`・`filer`・`days`（1〜30）・`type`・`limit` で絞る。無料の見本は `/api/japan-large-holding-watch/sample`（直近3件）。出典 EDINET（PDL1.0）を結果に書く。
+- データは GitHub Actions（`.github/workflows/stake-data.yml`、1時間ごと、Secrets の `EDINET_API_KEY`）が `scripts/stake-sync.ts` で作り、枝 `stake-data` に `meta.json` と日ごとの `days/YYYY-MM-DD.json` を置く。店は頼まれた期間の日のファイルだけ読む（Workers の CPU 10ms のため）。記録が6時間以上止まっている・まだ溜まっていない・読めないときは 503 で課金しない。
+
+### v0.21.0（2026-12-14、未公開）7号商品 Japan IPO Facts
+
+- 新商品 `GET /api/japan-ipo-facts`（$0.02）。日本の新規上場（東証・名証・福証・札証）を、金融庁 EDINET の有価証券届出書（新規公開時）と訂正届出書から読み、事実の数字だけを返す。上場日と市場、ブックビルディング期間、仮条件と公募価格（仮条件のどこで決まったか）、公募・売出・オーバーアロットメントの株数、吸収金額、売出のうちファンド・組合が売る株数（売出人の名前は返さない）、ロックアップの日数、手取金と使いみち、直近の売上と利益。入力なしで一覧、`?code=`（EDINET コードか証券コード）や `?q=`（社名）で1社。評価の印は付けない（投資助言にしないため、2026-12-14 Tarou と決定）。出典 EDINET（PDL1.0）を結果に書く。
+- データは GitHub Actions（`.github/workflows/ipo-data.yml`、1時間ごと）が EDINET API で作り、枝 `ipo-data` に置く。店は読むだけ。6時間より古ければ 503（課金なし）。テスト `scripts/ipo-test.ts`（実物の届出書の見本 `scripts/fixtures/ipo/`）。
+
+### v0.20.0（2026-12-14、未公開）6号商品 Base Token Check
+
+- 新商品 `GET /api/base-token-check?address=0x…`（$0.01）。Base の ERC-20 を買う前に、誰が何を変えられるかの事実を返す: オーナーの種類（放棄・単独の鍵・Safe と承認人数）、プロキシと実装先、Sourcify のソース公開、オーナーと作成者の保有割合、バイトコードの関数名から見たミント・一時停止・ブラックリスト・売買税の変更・取引の切替・保有上限・手数料の除外。保有者全体、流動性・LP のロック、売れるかどうか（ハニーポットの試算）は測らず notMeasured に書く。Mint Check の部品（オーナー判定・Safe・プロキシ・Sourcify）を使い回した。テスト `scripts/token-check-test.ts`（15項目）。
+
 ### x402-precheck-mcp 0.1.2（2026-12-06）
 
 - MCP の公式一覧（registry.modelcontextprotocol.io）に載せるため、mcpName を io.github.Komainu/x402-precheck-mcp に直した（一覧は GitHub の名前の大文字小文字を区別する）。一覧への登録は `.github/workflows/publish-mcp-registry.yml`（GitHub の OIDC、鍵なし）。`server.json` を追加。

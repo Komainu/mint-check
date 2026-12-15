@@ -1,17 +1,14 @@
 /**
- * 大量保有報告書の記録の置き場所と、定期実行（同期）の本体。
- * 本番（Cloudflare Workers）は Hyperliquid Funding Radar と同じ KV（バインディング名 HL_RADAR）に、
- * 別の名前（stake-…）で置く。KV の無料枠（書き込み 1日 1000 回）を守るため、
- * 同期は10分に1回、書き込みは変わった日の分と meta の1件だけ。
- *
- * 鍵: stake-meta-v1（日ごとの状態）、stake-day-v1:YYYY-MM-DD（その日の書類。40日で自動で消える）
+ * 大量保有報告書の記録と、同期の本体。
+ * 同期は GitHub Actions（.github/workflows/stake-data.yml、1時間ごと）が scripts/stake-sync.ts で動かし、
+ * 結果を枝 stake-data（meta.json と日ごとのファイル）に書く。店（Workers）はそれを読むだけ。
+ * Workers の無料プランは CPU 10ms のため、ZIP の展開と CSV の読み取りは店の中ではしない（7号と同じ作り）。
  */
 import { downloadCsvZip, listLargeHoldingDocs, type EdinetDoc, type EdinetOptions } from "./edinet";
 import { parseReport, type ParsedReport } from "./parse";
 import { csvRowsFromZip } from "./zip";
 
 export const BACKFILL_DAYS = 31;
-const DAY_TTL_SECONDS = 40 * 86_400;
 const MAX_ATTEMPTS = 3;
 
 export type ReportType = "new" | "change" | "amendment" | "other";
@@ -51,37 +48,26 @@ export interface StakeStore {
   putDay(d: DayRecord): Promise<void>;
 }
 
-export type KvLike = {
-  get(key: string, type: "json"): Promise<unknown>;
-  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
+/**
+ * 枝 stake-data のファイル: meta.json（この形）と days/YYYY-MM-DD.json（DayRecord、書類がある日だけ）。
+ * 店は meta.json と、頼まれた期間の日のファイルだけを読む（1つの大きな JSON にすると Workers の CPU 10ms を超えるため）。
+ */
+export type StakeIndex = {
+  version: 1;
+  /** 読み方を変えたら上げる。違えば全部読み直す */
+  parser: number;
+  generatedAt: string;
+  source: string;
+  meta: StakeMeta;
 };
+export type StakeFiles = { index: StakeIndex; days: Record<string, DayRecord> };
 
-const META_KEY = "stake-meta-v1";
-const dayKey = (d: string) => `stake-day-v1:${d}`;
-
-export function kvStakeStore(kv: KvLike): StakeStore {
-  return {
-    async getMeta() {
-      const v = (await kv.get(META_KEY, "json")) as StakeMeta | null;
-      return v && v.version === 1 ? v : null;
-    },
-    async putMeta(m) {
-      await kv.put(META_KEY, JSON.stringify(m));
-    },
-    async getDay(date) {
-      const v = (await kv.get(dayKey(date), "json")) as DayRecord | null;
-      return v && v.version === 1 ? v : null;
-    },
-    async putDay(d) {
-      await kv.put(dayKey(d.date), JSON.stringify(d), { expirationTtl: DAY_TTL_SECONDS });
-    },
-  };
-}
-
-export function memoryStakeStore(): StakeStore & { meta: StakeMeta | null; days: Map<string, DayRecord>; writes: number } {
+export function memoryStakeStore(
+  snapshot?: { meta: StakeMeta | null; days: Record<string, DayRecord> } | null,
+): StakeStore & { meta: StakeMeta | null; days: Map<string, DayRecord>; writes: number } {
   const s = {
-    meta: null as StakeMeta | null,
-    days: new Map<string, DayRecord>(),
+    meta: (snapshot?.meta ?? null) as StakeMeta | null,
+    days: new Map<string, DayRecord>(Object.entries(snapshot?.days ?? {})),
     writes: 0,
     async getMeta() {
       return s.meta ? structuredClone(s.meta) : null;
@@ -102,6 +88,21 @@ export function memoryStakeStore(): StakeStore & { meta: StakeMeta | null; days:
   return s;
 }
 
+/** 同期のあとの記録をファイルの形にする（meta に載っている日で、書類がある日だけ） */
+export function toFiles(
+  store: { meta: StakeMeta | null; days: Map<string, DayRecord> },
+  extra: { parser: number; source: string; generatedAt: string },
+): StakeFiles {
+  const meta = store.meta ?? { version: 1, startedAt: 0, lastSyncAt: 0, lastError: null, days: {} };
+  const days: Record<string, DayRecord> = {};
+  for (const d of Object.keys(meta.days).sort()) {
+    const rec = store.days.get(d);
+    if (rec && rec.filings.length) days[d] = rec;
+  }
+  return { index: { version: 1, ...extra, meta }, days };
+}
+
+/** テスト用に差し替える置き場所。null なら店は枝 stake-data のファイルを読みに行く（data.ts） */
 let current: StakeStore | null = null;
 export function setStakeStore(s: StakeStore | null) {
   current = s;
@@ -169,25 +170,35 @@ export function mergeList(rec: DayRecord, docs: EdinetDoc[]): boolean {
 
 const pendingOf = (rec: DayRecord) => rec.filings.filter(f => f.parse === "pending").length;
 
-export type SyncOptions = EdinetOptions & { now?: () => number; maxParse?: number; backfillDays?: number };
+export type SyncOptions = EdinetOptions & {
+  now?: () => number;
+  maxParse?: number;
+  backfillDays?: number;
+  /** 1回に足す過去の日数（Actions では全部） */
+  backfillPerRun?: number;
+  /** EDINET への呼び出しの間を空ける（ミリ秒） */
+  pauseMs?: number;
+};
 
 /**
- * 1回分の同期: 今日と昨日の一覧を読み直し、まだ読んでいない過去の日を1日ずつ足し、
+ * 1回分の同期: 今日と昨日の一覧を読み直し、まだ読んでいない過去の日を backfillPerRun 日ずつ足し、
  * 未読の書類を新しい順に最大 maxParse 件読む。
  */
 export async function syncStakeWatch(store: StakeStore, opts: SyncOptions) {
   const now = (opts.now ?? Date.now)();
   const backfill = opts.backfillDays ?? BACKFILL_DAYS;
   const maxParse = opts.maxParse ?? 10;
+  const perRun = opts.backfillPerRun ?? 1;
+  const pause = () => (opts.pauseMs ? new Promise(r => setTimeout(r, opts.pauseMs)) : Promise.resolve());
   const meta: StakeMeta = (await store.getMeta()) ?? { version: 1, startedAt: now, lastSyncAt: 0, lastError: null, days: {} };
   const today = jstDay(now);
 
   const toList = [today, shiftDay(today, -1)];
-  for (let i = 2; i < backfill; i++) {
+  for (let i = 2, added = 0; i < backfill && added < perRun; i++) {
     const d = shiftDay(today, -i);
     if (!meta.days[d]?.listedAt) {
       toList.push(d);
-      break;
+      added++;
     }
   }
 
@@ -209,6 +220,7 @@ export async function syncStakeWatch(store: StakeStore, opts: SyncOptions) {
     } catch (e) {
       errors.push(`${d}: ${String((e as Error).message ?? e)}`.slice(0, 160));
     }
+    await pause();
   }
 
   // 未読の書類を新しい日から読む
@@ -236,11 +248,12 @@ export async function syncStakeWatch(store: StakeStore, opts: SyncOptions) {
         errors.push(`${f.docID}: ${String((e as Error).message ?? e)}`.slice(0, 160));
       }
       dirty.add(d);
+      await pause();
     }
   }
   for (const [d, rec] of loaded) if (meta.days[d]) meta.days[d] = { ...meta.days[d], count: rec.filings.length, pending: pendingOf(rec) };
 
-  // 古い日は meta から外す（日の記録は KV の期限で消える）
+  // 古い日は meta から外す（stake.json には meta に載っている日だけ書く）
   const oldest = shiftDay(today, -(backfill + 3));
   for (const d of Object.keys(meta.days)) if (d < oldest) delete meta.days[d];
 
@@ -256,9 +269,4 @@ export async function syncStakeWatch(store: StakeStore, opts: SyncOptions) {
     writes: dirty.size + 1,
     errors: errors.length,
   };
-}
-
-/** 同期を動かす時刻か（5分ごとの定期実行のうち10分に1回） */
-export function isStakeSyncTick(scheduledTime: number) {
-  return Math.floor(scheduledTime / 300_000) % 2 === 0;
 }
