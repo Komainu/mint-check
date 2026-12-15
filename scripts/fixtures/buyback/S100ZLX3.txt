@@ -1,0 +1,21 @@
+=== DOC S100ZLX3
+@@ jpcrp-sbr_cor:DocumentTitleCoverPage | FilingDateInstant | 自己株券買付状況報告書
+@@ jpcrp-sbr_cor:ClauseOfStipulationCoverPage | FilingDateInstant | 金融商品取引法第24条の６第１項
+@@ jpcrp-sbr_cor:PlaceOfFilingCoverPage | FilingDateInstant | 関東財務局長
+@@ jpcrp-sbr_cor:FilingDateCoverPage | FilingDateInstant | 2026-12-07
+@@ jpcrp-sbr_cor:ReportingPeriodCoverPage | FilingDateInstant | 自　2026年11月１日　至　2026年11月30日
+@@ jpcrp-sbr_cor:CompanyNameCoverPage | FilingDateInstant | 株式会社日清製粉グループ本社
+@@ jpcrp-sbr_cor:CompanyNameInEnglishCoverPage | FilingDateInstant | NISSHIN SEIFUN GROUP INC.
+@@ jpcrp-sbr_cor:TitleAndNameOfRepresentativeCoverPage | FilingDateInstant | 取締役社長　　永木　裕
+@@ jpcrp-sbr_cor:AddressOfRegisteredHeadquarterCoverPage | FilingDateInstant | 東京都千代田区神田錦町一丁目25番地
+@@ jpcrp-sbr_cor:TelephoneNumberAddressOfRegisteredHeadquarterCoverPage | FilingDateInstant | 東京(03)5282-6670
+@@ jpcrp-sbr_cor:NameOfContactPersonCoverPage | FilingDateInstant | 経理・財務本部財務部長　　田中　透
+@@ jpcrp-sbr_cor:NearestPlaceOfContactCoverPage | FilingDateInstant | 東京都千代田区神田錦町一丁目25番地
+@@ jpcrp-sbr_cor:TelephoneNumberNearestPlaceOfContactCoverPage | FilingDateInstant | 東京(03)5282-6670
+@@ jpcrp-sbr_cor:NameOfContactPersonNearestPlaceOfContactCoverPage | FilingDateInstant | 経理・財務本部財務部長　　田中　透
+@@ jpcrp-sbr_cor:PlaceForPublicInspectionCoverPageTextBlock | FilingDateInstant | 株式会社東京証券取引所（東京都中央区日本橋兜町２番１号）
+@@ jpcrp-sbr_cor:ClassesOfSharesTextBlock | FilingDateInstant | 株式の種類　　　普通株式
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfShareholdersMeetingTextBlock | FilingDateInstant | （１）【株主総会決議による取得の状況】　該当事項はありません。 
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfBoardOfDirectorsMeetingTextBlock | FilingDateInstant | （２）【取締役会決議による取得の状況】2026年11月30日現在 区分株式数（株）価額の総額（円）取締役会（2026年10月28日）での決議状況（取得期間　2026年11月２日～2027年６月23日。ただし、決算期（四半期決算期を含む）末日以前の５営業日から決算期末日までの間を除く）14,000,00020,000,000,000報告月における取得自己株式（取得日）11月５日134,500302,677,000 11月６日134,500309,487,950 11月９日134,500323,179,400 11月10日134,500315,920,300 11月11日168,700395,765,250 11月12日168,700400,564,100 11月13日168,700400,505,300 11月16日168,700400,587,000 11月17日168,700406,669,900 11月18日184,600456,565,850 11月19日184,600458,659,700 11月20日184,600448,026,350 11月24日184,600449,166,850 11月25日184,600446,945,400 11月26日214,700502,451,000 11月27日214,700519,417,800 11月30日214,700512,207,200計－2,948,6007,048,796,350報告月末現在の累計取得自己株式2,948,6007,048,796,350自己株式取得の進捗状況（％）21.0635.24（注）１．取得自己株式については、受渡日基準で記載しております。２．当社取締役会において、自己株式の取得方法は、信託方式による市場買付けとすることを決議しております。 
+@@ jpcrp-sbr_cor:DisposalsOfTreasurySharesTextBlock | FilingDateInstant | ２【処理状況】　該当事項はありません。 
+@@ jpcrp-sbr_cor:HoldingOfTreasurySharesTextBlock | FilingDateInstant | ３【保有状況】2026年11月30日現在 報告月末日における保有状況株式数（株）発行済株式総数280,570,991保有自己株式数3,768,140（注）１．保有自己株式数には、単元未満株式の買取請求により取得した自己株式を含めております。２．保有自己株式数には、株式交付信託が所有する当社株式を含めておりません。 

@@ -34,6 +34,8 @@ export interface BuybackProgram {
 export interface BuybackReport {
   /** 報告期間（ふつう1か月） */
   reportingPeriod: { from: string | null; to: string | null };
+  /** 表の「YYYY年M月D日現在」（報告期間の書き誤りに備えて、記録の月はこちらを使う） */
+  asOf: string | null;
   companyName: string | null;
   companyNameEn: string | null;
   programs: BuybackProgram[];
@@ -142,6 +144,19 @@ function matchesStated(limit: Pair, cum: Pair, stated: string): boolean {
   return [pct.toFixed(2), pct.toFixed(1), (Math.floor(pct * 100) / 100).toFixed(2), (Math.floor(pct * 10) / 10).toFixed(1)].some(x => stated.startsWith(x));
 }
 
+/** from より後で、括弧の深さが 0 に戻る「)」の位置（期間は「(取得期間 …)」の中にある）。なければ -1 */
+function closingParen(t: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < t.length; i++) {
+    if (t[i] === "(") depth++;
+    else if (t[i] === ")") {
+      if (depth === 0) return i;
+      depth--;
+    }
+  }
+  return -1;
+}
+
 /** 取得の状況のテキストブロック1つから、決議ごとの枠と取得を読む */
 export function parsePrograms(block: string | null, by: BuybackProgram["by"]): BuybackProgram[] {
   if (!block) return [];
@@ -156,7 +171,7 @@ export function parsePrograms(block: string | null, by: BuybackProgram["by"]): B
     const head = t.slice(Math.max(0, s - 40), s);
     const seg = t.slice(s, starts[i + 1] ?? t.length);
     const rd = new RegExp(`${DATE}[^年]{0,12}$`).exec(head);
-    const pm = new RegExp(`取得期間\\s*:?\\s*${DATE}(?:\\s*(?:から)?\\s*[~-]\\s*${DATE}(?:\\s*まで)?)?`).exec(seg);
+    const pm = new RegExp(`取得(?:期間|日)\\s*:?\\s*${DATE}(?:\\s*(?:から)?\\s*[~-]\\s*${DATE}(?:\\s*まで)?)?`).exec(seg);
     // 1日だけの期間（「取得期間 2026年12月1日」）は from = to
     const period = pm ? { from: iso(pm[1], pm[2], pm[3]), to: pm[4] ? iso(pm[4], pm[5], pm[6]) : iso(pm[1], pm[2], pm[3]) } : { from: null, to: null };
     // 終わりの年が始まりより前（届出の年の書き違い）は、翌年として読む
@@ -169,7 +184,8 @@ export function parsePrograms(block: string | null, by: BuybackProgram["by"]): B
       }
     }
     // 上限は期間の「)」の後（期間がなければ「決議状況」の後）
-    const limitFrom = pm ? seg.indexOf(")", pm.index + pm[0].length) : -1;
+    // 期間の括弧の中に別の括弧（「決算期(四半期決算期を含む)末日…を除く」）があるので、対になる「)」を探す
+    const limitFrom = pm ? closingParen(seg, pm.index + pm[0].length) : -1;
     const limitText = limitFrom >= 0 ? seg.slice(limitFrom + 1) : seg.slice("決議状況".length);
     const stop = /報告月|累[計積]|進捗/;
     let limit = pairAfter(limitText, /^/, null, stop) ?? { shares: null, amountYen: null };
@@ -191,6 +207,8 @@ export function parsePrograms(block: string | null, by: BuybackProgram["by"]): B
     let month = lastTotal ? pairAfter(win.slice(lastTotal.index), /^\S*?計/, ref) : null;
     if (!month && !lastTotal && !/\d{1,2}月\s*\d{1,2}日\s*[\d,]{2,}/.test(win.slice(win.indexOf("報告月") + 1))) month = { shares: 0, amountYen: 0 };
     month ??= { shares: null, amountYen: null };
+    // 注記の中の「…での決議状況」の欄、のような言及は決議ではない（期間・上限・累計のどれも読めない）
+    if (!period.to && limit.shares == null && limit.amountYen == null && cumulative.shares == null) return;
     out.push({ by, resolvedOn: rd ? iso(rd[1], rd[2], rd[3]) : null, period, ...(periodYearFixed ? { periodYearFixed } : {}), limit, month, cumulative });
   });
   return out;
@@ -229,12 +247,21 @@ export function parseDisposed(block: string | null): number | null {
   return GROUPED.test(run) || PLAIN.test(run) ? num(run) : null;
 }
 
+function asOfDate(rows: XbrlRow[]): string | null {
+  for (const name of ["HoldingOfTreasurySharesTextBlock", "AcquisitionsByResolutionOfBoardOfDirectorsMeetingTextBlock", "AcquisitionsOfTreasurySharesTextBlock"]) {
+    const m = new RegExp(`${DATE}\\s*現在`).exec(norm(textOf(rows, name) ?? ""));
+    if (m) return iso(m[1], m[2], m[3]);
+  }
+  return null;
+}
+
 export function parseReport(rows: XbrlRow[]): BuybackReport {
   const rp = norm(textOf(rows, "ReportingPeriodCoverPage") ?? "");
   const pm = new RegExp(`${DATE}[^年]*?${DATE}`).exec(rp);
   const holding = parseHolding(textOf(rows, "HoldingOfTreasurySharesTextBlock"));
   return {
     reportingPeriod: pm ? { from: iso(pm[1], pm[2], pm[3]), to: iso(pm[4], pm[5], pm[6]) } : { from: firstDate(rp), to: null },
+    asOf: asOfDate(rows),
     companyName: textOf(rows, "CompanyNameCoverPage") ?? textOf(rows, "FilerNameInJapaneseDEI"),
     companyNameEn: textOf(rows, "CompanyNameInEnglishCoverPage") ?? textOf(rows, "FilerNameInEnglishDEI"),
     programs: [

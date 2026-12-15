@@ -58,6 +58,18 @@ async function main() {
   expect("処分した自己株式", tokai.disposedShares === 1600 && parseReport(load("S100ZEM0")).programs[0].month.shares === 891500);
   expect("数字の後が % なら株数にしない", pairAfter("累計取得自己株式 64.4%", /累計取得自己株式/) === null);
 
+  // 期間の括弧の中に別の括弧がある（日清製粉）、「取得日」で書いた立会外の取得（オカムラ）
+  const ns = parseReport(load("S100ZLX3"));
+  expect("日清製粉: 入れ子の括弧の後の上限 1,400万株・200億円", eq(ns.programs[0].limit, { shares: 14000000, amountYen: 20000000000 }) && ns.programs[0].period.to === "2027-06-23");
+  const ok = parseReport(load("S100ZLTD"));
+  expect("オカムラ: 「取得日」の1日だけの取得", eq(ok.programs[0].period, { from: "2026-11-09", to: "2026-11-09" }) && ok.programs[0].limit.shares === 4500000 && ok.programs[0].cumulative.shares === 4100000);
+  // 注記の中の「…での決議状況」は決議として数えない（東京海上）
+  const tm = parseReport(load("S100ZMZ2"));
+  expect("東京海上: 決議は2つ（注記の言及を数えない）", tm.programs.length === 2 && tm.programs.every(x => x.period.to && x.limit.shares));
+  // 報告期間の書き誤り（あいちFG: 取得期間を書いた）は、表の「…現在」の日を記録の月にする
+  const ai = parseReport(load("S100ZL0S"));
+  expect("あいちFG: 記録の日は表の 11/30 現在、取得なしは 0", ai.asOf === "2026-11-30" && ai.reportingPeriod.to === "2027-03-31" && eq(ai.programs[0].cumulative, { shares: 0, amountYen: 0 }));
+
   // 状態
   const prog = { period: { from: "2026-11-01", to: "2026-12-31" }, limit: { shares: 100, amountYen: 1000 }, cumulative: { shares: 10, amountYen: 100 } };
   expect("状態: 期間前・期間中・期間後・上限に達した", programStatus(prog, "2026-10-31") === "upcoming" && programStatus(prog, "2026-12-15") === "active" && programStatus(prog, "2027-01-01") === "ended" && programStatus({ ...prog, cumulative: { shares: 10, amountYen: 999 } }, "2026-12-15") === "completed");

@@ -13,7 +13,7 @@ import { parseReport, type XbrlRow } from "../lib/products/japan-share-buyback-w
 import { indexRow, type BuybackIndex, type CompanyRecord } from "../lib/products/japan-share-buyback-watch/data";
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-export const PARSER = 1;
+export const PARSER = 2;
 export const SOURCE =
   "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";
 /** 初回に見る日数（月1回の報告が2回分入る）と、以後に見直す日数 */
@@ -88,8 +88,8 @@ export function storeReport(state: BuybackState, docId: string, rows: XbrlRow[])
   const d = state.docs[docId];
   const c = state.companies[d.edinetCode];
   const report = parseReport(rows);
-  // 報告期間が読めなければ、提出日の前の月の末日とみなす
-  const to = report.reportingPeriod.to ?? new Date(Date.parse(d.submittedAt.slice(0, 7) + "-01T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
+  // 記録の月は表の「…現在」の日。読めなければ報告期間の終わり、それも読めなければ提出日の前の月の末日
+  const to = report.asOf ?? report.reportingPeriod.to ?? new Date(Date.parse(d.submittedAt.slice(0, 7) + "-01T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
   const prev = c.reports[to];
   if (!prev || prev.submittedAt <= d.submittedAt)
     c.reports[to] = { docId, docType: d.docType === "230" ? "amended_status_report" : "status_report", submittedAt: d.submittedAt, report };
