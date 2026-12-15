@@ -1,0 +1,24 @@
+# S100ZO1B 270 E42031 E34684 2026-12-15 14:04 S100Z4GE
+@@ jptoo-tor_cor:NumberOfVotingRightsRepresentedByShareCertificatesEtcOwnedByTenderOfferorAsOfFilingDateA | FilingDateInstant | 169544
+@@ jptoo-tor_cor:AmongANumberOfVotingRightsRepresentedByResidualSharesEtcB | FilingDateInstant | －
+@@ jptoo-tor_cor:AmongBNumberOfVotingRightsRepresentedByTrustBeneficiaryRightsAndDepositoryReceiptsOfStocksEtcWhichRepresentRightsOfStocksC | FilingDateInstant | －
+@@ jptoo-tor_cor:NumberOfVotingRightsRepresentedByShareCertificatesEtcOwnedBySpecialInterestPartiesD | FilingDateInstant | 91463
+@@ jptoo-tor_cor:AmongDNumberOfVotingRightsRepresentedByResidualSharesEtcE | FilingDateInstant | －
+@@ jptoo-tor_cor:AmongENumberOfVotingRightsRepresentedByTrustBeneficiaryRightsAndDepositoryReceiptsOfStocksEtcWhichRepresentRightsOfStocksF | FilingDateInstant | －
+@@ jptoo-tor_cor:NumberNumberOfVotingRightsOwnedByAllShareholdersEtcOfSubjectCompanyG | FilingDateInstant | 467099
+@@ jptoo-tor_cor:HoldingRatioOfShareCertificatesEtcAfterPurchaseEtc | FilingDateInstant | 0.5588
+@@ jptoo-tor_cor:DocumentTitleCoverPage | FilingDateInstant | 公開買付報告書
+@@ jptoo-tor_cor:FilingDateCoverPage | FilingDateInstant | 2026-12-15
+@@ jptoo-tor_cor:FullNameOrNameOfFilerCoverPage | FilingDateInstant | 株式会社シティインデックスフィフス
+@@ jpdei_cor:EDINETCodeDEI | FilingDateInstant | E42031
+@@ jpdei_cor:SecurityCodeDEI | FilingDateInstant | －
+@@ jpdei_cor:AmendmentFlagDEI | FilingDateInstant | false
+@@ jpdei_cor:ReportAmendmentFlagDEI | FilingDateInstant | false
+@@ jpdei_cor:XBRLAmendmentFlagDEI | FilingDateInstant | false
+@@ jptoo-tor_cor:NameOfSubjectCompanyTextBlock | FilingDateInstant | （１）【対象者名】サンケイリアルエステート投資法人 
+@@ jptoo-tor_cor:TenderOfferPeriodTextBlock | FilingDateInstant | （３）【公開買付期間】2026年９月28日（月曜日）から2026年12月14日（月曜日）まで（53営業日） 
+@@ jptoo-tor_cor:SuccessOrFailureOfTenderOfferTextBlock | FilingDateInstant | （１）【公開買付けの成否】　本公開買付けにおいては、本公開買付けに応募された投資口（以下「応募投資口」といいます。）の総数が買付予定数の下限（118,732口）に満たない場合は、応募投資口の全部の買付け等を行わない旨の条件を付しておりましたが、応募投資口の総数（169,544口）が買付予定数の下限（118,732口）以上となりましたので、公開買付開始公告（その後の公開買付条件等の変更の公告により変更された事項を含みます。）及び公開買付届出書（その後提出された公開買付届出書の訂正届出書により訂正された事項を含みます。）に記載のとおり、応募投資口の全部の買付け等を行います。 
+@@ jptoo-tor_cor:NumberOfShareCertificatesEtcAcquiredByPurchaseEtcTextBlock | FilingDateInstant | （３）【買付け等を行った株券等の数】株券等の種類投資口に換算した応募数投資口に換算した買付数投資証券169,544（口）169,544（口）新投資口予約権証券－－合計169,544169,544（潜在株券等の数の合計）－（－） 
+@@ jptoo-tor_cor:HoldingRatioOfShareCertificatesEtcAfterPurchaseEtcTextBlock | FilingDateInstant | （４）【買付け等を行った後における株券等所有割合】区分議決権の数報告書提出日現在における公開買付者の所有株券等に係る議決権の数（個）(a)169,544ａのうち潜在株券等に係る議決権の数（個）(b)－ｂのうち株券の権利を表示する株券等信託受益証券及び株券等預託証券に係る議決権の数（個）(c)－報告書提出日現在における特別関係者の所有株券等に係る議決権の数（個）(d)91,463ｄのうち潜在株券等に係る議決権の数（個）(e)－ｅのうち株券の権利を表示する株券等信託受益証券及び株券等預託証券に係る議決権の数（個）(f)－対象者の総投資主の議決権の数（2026年８月31日現在）（個）(g)467,099買付け等後における株券等所有割合((a＋d)／(g＋(b－c)＋(e－f))×100)（％）55.88　（注１）　「報告書提出日現在における特別関係者の所有株券等に係る議決権の数（個）(d)」は、各特別関係者（但し、特別関係者のうち法第27条の２第１項各号における株券等所有割合の計算において府令第３条第２項第１号に基づき特別関係者から除外される者を除きます。）が所有する株券等として、報告書提出日現在、株式会社ATRA及び野村絢氏が所有する対象者の投資口に係る議決権の数の合計を記載しております。　（注２）　「対象者の総投資主の議決権の数（2026年８月31日現在）（個）(g)」は、対象者が2026年11月27日に提出した第15期有価証券報告書に記載された2026年８月31日現在の発行済投資口の総口数（467,099口）から、同日現在の対象者が所有する自己投資口数（０口）を控除した投資口数（467,099口）に係る議決権の数を記載しております。　（注３）　「買付け等後における株券等所有割合」については、小数点以下第三位を四捨五入しております。 
+@@ jptoo-tor_cor:BaseDateNumberOfVotingRightsOwnedByAllShareholdersEtcOfSubjectCompanyG | FilingDateInstant | 2026-08-31
+@@ jptoo-tor_cor:NotesHoldingRatioOfShareCertificatesEtcAfterPurchaseEtcTextBlock | FilingDateInstant | 　（注１）　「報告書提出日現在における特別関係者の所有株券等に係る議決権の数（個）(d)」は、各特別関係者（但し、特別関係者のうち法第27条の２第１項各号における株券等所有割合の計算において府令第３条第２項第１号に基づき特別関係者から除外される者を除きます。）が所有する株券等として、報告書提出日現在、株式会社ATRA及び野村絢氏が所有する対象者の投資口に係る議決権の数の合計を記載しております。　（注２）　「対象者の総投資主の議決権の数（2026年８月31日現在）（個）(g)」は、対象者が2026年11月27日に提出した第15期有価証券報告書に記載された2026年８月31日現在の発行済投資口の総口数（467,099口）から、同日現在の対象者が所有する自己投資口数（０口）を控除した投資口数（467,099口）に係る議決権の数を記載しております。　（注３）　「買付け等後における株券等所有割合」については、小数点以下第三位を四捨五入しております。
