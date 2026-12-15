@@ -30,7 +30,7 @@ export interface TobData {
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
 const CODELIST = "https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip";
-const PARSER = 1;
+const PARSER = 2;
 const SOURCE = "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";
 
 type DocMeta = {
@@ -76,6 +76,29 @@ async function rowsOf(docId: string, key: string): Promise<XbrlRow[]> {
   return tobRowsFromZip(new Uint8Array(await res.arrayBuffer()));
 }
 
+/** CSV の1行を読む（"..." の中のカンマは区切りにしない。英語の社名に "CO.,LTD." がある） */
+export function csvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') q = false;
+      else cur += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === ",") {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
 /** EDINET コード一覧（Shift_JIS の CSV）から、証券コードと英語名を引く表を作る */
 async function codeList(): Promise<Map<string, { secCode: string | null; nameEn: string | null; name: string }>> {
   const res = await fetch(CODELIST, { signal: AbortSignal.timeout(60_000) });
@@ -84,7 +107,7 @@ async function codeList(): Promise<Map<string, { secCode: string | null; nameEn:
   const text = new TextDecoder("shift_jis").decode(Object.values(files)[0]);
   const map = new Map<string, { secCode: string | null; nameEn: string | null; name: string }>();
   for (const line of text.split(/\r?\n/).slice(2)) {
-    const c = line.split(",").map(s => s.replace(/^"|"$/g, ""));
+    const c = csvLine(line);
     if (!/^E\d{5}$/.test(c[0] ?? "")) continue;
     const sec = (c[11] ?? "").trim();
     map.set(c[0], { secCode: sec ? sec.slice(0, 4) : null, nameEn: c[7] || null, name: c[6] });
@@ -225,7 +248,8 @@ async function main() {
       console.log("doc failed", pk, (e as Error).message);
     }
     const origTo = t.parsed.originalTo;
-    t.priceRaised = t.originalPriceYen != null && t.priceYen != null && t.priceYen > t.originalPriceYen;
+    // 最初の届出書が読めない（見る範囲より前に出た）ときは「わからない」= null
+    t.priceRaised = t.originalPriceYen != null && t.priceYen != null ? t.priceYen > t.originalPriceYen : null;
     t.periodExtended = !!(origTo && t.period.to && t.period.to > origTo);
     const c = codes?.get(targetCode);
     if (c) Object.assign(t.target, { secCode: c.secCode, nameEn: c.nameEn });

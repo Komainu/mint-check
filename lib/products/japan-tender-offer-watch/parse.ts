@@ -193,7 +193,8 @@ export interface TenderOffer {
   priceYen: number | null;
   /** 最初の届出書の価格。訂正で引き上げられたときに違う */
   originalPriceYen: number | null;
-  priceRaised: boolean;
+  /** 訂正で価格が上がったか。最初の届出書が見る範囲（約100日）より前で読めないときは null */
+  priceRaised: boolean | null;
   /** 最初の届出書から期間が延びたか */
   periodExtended: boolean;
   amendments: number;

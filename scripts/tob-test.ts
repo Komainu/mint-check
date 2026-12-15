@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { classifyOpinion, opinionOf, parseResult, parseTerms, statusOf, type TenderOffer, type XbrlRow } from "../lib/products/japan-tender-offer-watch/parse";
 import { japanTenderOfferWatch, runTenderWatch, setTobLoader } from "../lib/products/japan-tender-offer-watch/product";
-import { pairKey } from "./tob-sync";
+import { csvLine, pairKey } from "./tob-sync";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -58,6 +58,8 @@ async function main() {
   expect("自社株の公開買付け（府令050）と大量保有報告書は対象外", pairKey({ docTypeCode: "270", edinetCode: "E05233", subjectEdinetCode: "E05233", ordinanceCode: "050", withdrawalStatus: "0" }) === null && pairKey({ docTypeCode: "350", edinetCode: "E1", subjectEdinetCode: "E2", ordinanceCode: "060", withdrawalStatus: "0" }) === null);
   const base = { documents: [] as TenderOffer["documents"], result: null, period: { from: "2026-12-01", to: "2026-12-20", businessDays: 14 } };
   expect("状態: 期間中→open、終了後→結果待ち、撤回", statusOf(base, "2026-12-15") === "open" && statusOf(base, "2026-12-21") === "closed_awaiting_result" && statusOf({ ...base, documents: [{ docId: "x", docType: "withdrawal", submittedAt: "" }] }, "2026-12-15") === "withdrawn");
+
+  expect("コード一覧の CSV: 引用符の中のカンマで切らない", csvLine('"E04599","内国法人・組合","上場","有","1000","3月31日","スバル興業株式会社","SUBARU ENTERPRISE CO.,LTD.","ヨミ","東京都","サービス業","96320","1"')[11] === "96320");
 
   // 窓口
   const t: TenderOffer = {
