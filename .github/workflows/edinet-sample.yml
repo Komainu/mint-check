@@ -21,7 +21,7 @@ jobs:
           codes = {"240","250","260","270","280","290","300","310","320","330","340","350"}
           found = []
           d = datetime.date.today()
-          for i in range(90):
+          for i in range(45):
               day = d - datetime.timedelta(days=i)
               try:
                   j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
@@ -48,7 +48,7 @@ jobs:
                   for row in rows[1:]:
                       if len(row) < 9 or not any(k in row[0] for k in KEEP): continue
                       v = row[8].replace("\n"," ").replace("\r"," ")
-                      if "Purposes" in row[0] or "Opinion" in row[0]: v = v[:12000]
+                      pass
                       print("@@", row[0], "|", row[2], "|", v)
               print("@@@END", r["docID"])
           picked = [r for r in found if r["docID"] in ("S100ZNBL","S100ZNT3","S100ZNIC","S100ZO1B","S100ZL2Y")]
