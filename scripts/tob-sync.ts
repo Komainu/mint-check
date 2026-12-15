@@ -121,6 +121,19 @@ async function codeList(): Promise<Map<string, { secCode: string | null; nameEn:
   return map;
 }
 
+/** 届出書・意見表明・報告書のうち、まだ読んでいない最新のものがあるか */
+export function unread(t: TenderOffer): boolean {
+  const last = (types: string[]) => t.documents.filter(x => types.includes(x.docType)).at(-1)?.docId ?? null;
+  const original = t.documents.find(x => x.docType === "tender_offer_registration")?.docId ?? null;
+  const behind = (doc: string | null, parsed: string | null) => doc !== null && doc !== parsed;
+  return (
+    behind(last(["tender_offer_registration", "amended_registration"]), t.parsed.terms) ||
+    behind(original, t.parsed.original) ||
+    behind(last(["target_opinion_report", "amended_opinion_report"]), t.parsed.opinion) ||
+    behind(last(["tender_offer_report", "amended_report"]), t.parsed.result)
+  );
+}
+
 const jstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
 async function main() {
@@ -150,6 +163,11 @@ async function main() {
       console.log("list failed", day, (e as Error).message);
     }
     await new Promise(r => setTimeout(r, 200));
+  }
+
+  // 1回に読む書類は80通まで。読み残した組は、見直す日数の外に出ても次の回で読み続ける
+  for (const [k, t] of Object.entries(data.tenders)) {
+    if (t && !metas.has(k) && unread(t)) metas.set(k, []);
   }
 
   let codes: Awaited<ReturnType<typeof codeList>> | null = null;

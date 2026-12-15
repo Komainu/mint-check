@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { classifyOpinion, opinionOf, parseResult, parseTerms, statusOf, type TenderOffer, type XbrlRow } from "../lib/products/japan-tender-offer-watch/parse";
 import { japanTenderOfferWatch, runTenderSample, runTenderWatch, setTobLoader } from "../lib/products/japan-tender-offer-watch/product";
-import { csvLine, pairKey } from "./tob-sync";
+import { csvLine, pairKey, unread } from "./tob-sync";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -90,6 +90,8 @@ async function main() {
     parsed: { terms: "S100ZNBL", original: "S100ZNBL", opinion: "S100ZNIC", result: null, originalTo: "2027-02-02" },
   };
   const now = Date.parse("2026-12-15T12:00:00Z");
+  expect("読み終えた組は読み直さない", !unread(t));
+  expect("読み残した書類がある組は、見直す日数の外でも次の回で読む", unread({ ...t, documents: [...t.documents, { docId: "S100ZZZZ", docType: "tender_offer_report", submittedAt: "2027-02-03 15:00" }] }));
   const own2: TenderOffer = { ...t, id: "S100ZK8T", kind: "issuer", offeror: { name: "株式会社ジェイテクト", edinetCode: "E01602" }, target: { name: "株式会社ジェイテクト", nameEn: null, edinetCode: "E01602", secCode: "6473" }, period: j.period, priceYen: 1733, premium: null };
   setTobLoader(async () => ({ version: 1, generatedAt: "2026-12-15T11:00:00Z", source: "EDINET", tenders: { "E00061>E04599": t, "E01602>E01602": own2 } }));
   const list = await runTenderWatch({}, now);
