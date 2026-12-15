@@ -46,9 +46,10 @@ jobs:
                   for row in list(csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"))[1:]:
                       if len(row) < 9 or row[0].startswith("jpdei") or "CoverPage" in row[0]: continue
                       v = row[8].replace("\n", " ")
-                      print("@@", row[0], "|", row[2], "|", v[:1500])
+                      print("@@", row[0], "|", row[2], "|", v[:800])
+                      for k in range(800, len(v), 800): print("++" + v[k:k+800])
               print("@@@END", r["docID"])
               n += 1
-              if n >= 70: break
+              if n >= 45: break
               time.sleep(0.3)
           PY
