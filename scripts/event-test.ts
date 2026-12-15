@@ -39,6 +39,8 @@ async function main() {
   // 役員選任で候補者ごとの割合が続けて並ぶ様式
   const many = parseEvents(load("S100ZNI3"))[0];
   expect("候補者ごとの割合を切り分け、最も低い値を出す", many.proposals![2].firstPct === 99.11 && many.proposals![2].minPct === 99.11 && many.proposals![2].title === "取締役9名選任の件");
+  const hks = parseEvents(load("S100ZL06"))[0].proposals!;
+  expect("「可決可決…92.391.8…」の様式は1桁小数で切る", hks[1].firstPct === 92.3 && hks[1].minPct === 91.8 && hks[0].firstPct === 90);
   expect("議案の表がない文でも議案名は返す", parseMeeting("(2)決議事項の内容 第1号議案 剰余金処分の件 ").proposals[0].title === "剰余金処分の件");
   // 種類
   expect("株式売渡請求・監査人の異動・事業譲渡を見分ける", parseEvents(load("S100ZO12"))[0].type === "squeeze_out_request" && parseEvents(load("S100ZNOP"))[0].type === "auditor_change" && parseEvents(load("S100ZO1K"))[0].type === "business_transfer");

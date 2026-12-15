@@ -19,7 +19,7 @@ export interface EventData {
 }
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-const PARSER = 1;
+const PARSER = 2;
 const KEEP_DAYS = 31;
 const MAX_DOCS = 700;
 const SOURCE = "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";

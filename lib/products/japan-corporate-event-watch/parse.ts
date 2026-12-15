@@ -97,9 +97,20 @@ export function parseMeeting(text: string): { proposals: Proposal[]; shareholder
     const no = +m[1];
     const hits = [...p.matchAll(/(可決|否決)/g)];
     const pcts: number[] = [];
-    const run = /(?:可決|否決)\s*\(?\s*((?:\d{1,3}\.\d{2}){2,})/.exec(p);
-    if (run) for (const x of run[1].matchAll(/\d{1,3}\.\d{2}/g)) pcts.push(+x[0]);
-    else for (const x of p.matchAll(/(?:可決|否決)\s*\(?\s*(\d{1,3}(?:\.\d{1,2})?)\s*%?/g)) pcts.push(+x[1]);
+    // 「可決90.0」「否決(40.39%)」のほか、「可決可決可決92.391.891.9」「可決99.1199.15」のように結果と割合が続けて並ぶ様式がある。
+    // 結果の数と、小数の桁（2桁→1桁の順）で切ったときに数字の列を過不足なく覆うかで切り方を決める
+    for (const m of p.matchAll(/((?:(?:可決|否決)\s*)+)\(?\s*([\d.]+)/g)) {
+      const k = (m[1].match(/可決|否決/g) ?? []).length;
+      const digits = m[2].replace(/\.$/, "");
+      for (const dec of [2, 1]) {
+        const parts = digits.match(new RegExp(`\\d{1,3}\\.\\d{${dec}}`, "g")) ?? [];
+        if (parts.join("") === digits && (parts.length === k || k === 1) && parts.every(x => +x <= 100)) {
+          pcts.push(...parts.map(Number));
+          break;
+        }
+      }
+      if (!digits.includes(".") && +digits <= 100 && k === 1) pcts.push(+digits);
+    }
     const valid = pcts.filter(x => x >= 0 && x <= 100);
     proposals.push({
       no,
