@@ -144,6 +144,11 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.25.0（2026-12-16、未公開）10号商品 Japan Corporate Event Watch
+
+- 新商品 `GET /api/japan-corporate-event-watch`（$0.01）。日本の会社の臨時報告書（EDINET）から、重要な出来事を種類ごとに返す。減損・特別損益など著しい影響を与える事象（損益への影響の段落つき）、代表取締役の異動、主要株主・親会社・特定子会社の異動、子会社取得、事業譲渡、監査人の異動、特別支配株主の株式売渡請求、株式併合の総会、財務制限条項、株主総会の決議（議案ごとの可決・否決と賛成割合、株主提案）。既定は直近3日、`?code=`・`?q=`（社名）・`?type=`・`?days=`（31日まで）。無料の見本 `/api/japan-corporate-event-watch/sample`。事実と原文の要約だけで、良い悪いは言わない。出典 EDINET（PDL1.0）。
+- データは GitHub Actions（`.github/workflows/event-data.yml`、1時間ごと）が EDINET API で作り、枝 `event-data` に置く。12時間より古ければ 503（課金なし）。テスト `scripts/event-test.ts`（実物の臨時報告書の見本 `scripts/fixtures/esr/`）。
+- 版は 9号（v0.24.0）の次。9号より先に main に入れるときは版と商品数を合わせ直す。
 ### v0.24.0（2026-12-15、未公開）9号商品 Japan Share Buyback Watch
 
 - 新商品 `GET /api/japan-share-buyback-watch`（$0.01）。日本の自社株買いの進み具合を、金融庁 EDINET の自己株券買付状況報告書（毎月、訂正も）から読み、事実だけを返す。決議ごとに決議日・取得期間と残り日数・上限（株数と金額）・累計の取得・進捗率・報告月の取得・平均の取得価格、会社ごとに発行済株式総数・自己株式数とその割合・処分した株数・月ごとの履歴。入力なしで期間中の決議を報告月の取得額の大きい順、`?code=`（証券コードか EDINET コード）で1社の詳しい記録、`?q=`（社名）、`?status=`（active / upcoming / completed / ended / all）、`?sort=`（last_month / size / ending_soon / progress）。投資法人の投資口も読む。無料の見本は `/api/japan-share-buyback-watch/sample`（件数と報告月の取得額の大きい3社）。「買うべきか」は言わない。出典 EDINET（PDL1.0）。

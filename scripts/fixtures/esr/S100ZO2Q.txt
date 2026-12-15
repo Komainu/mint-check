@@ -1,0 +1,3 @@
+# S100ZO2Q 31950 株式会社ジェネレーションパス ['XBRL_TO_CSV/jpcrp050300-esr-001_E30881-000_2026-12-15_01_2026-12-15.csv']
+@@ jpcrp-esr_cor:ReasonForFilingTextBlock | FilingDateInstant | 当社グループの財政状態、経営成績及びキャッシュ・フローの状況に著しい影響を与える事象が発生いたしましたので、金融商品取引法第24条の５第４項並びに企業内容等の開示に関する内閣府令第19条第２項第19号の規定に基づき、本臨時報告書を提出するものであります。 
+@@ jpcrp-esr_cor:EventWithSignificantEffectsOnFinancialPositionBusinessPerformanceAndCashFlowsOfGroupTextBlock | FilingDateInstant | １．当該事象の発生年月日2026年12月15日 ２．当該事象の内容　及び　３．当該事象の連結損益に与える影響額(1) 連結決算における営業外費用の計上について当連結会計年度におきまして、当社及び当社連結子会社が保有する外貨建て資産及び負債について、為替相場の変動により、為替差損60百万円を営業外費用に計上いたしました。なお、当該為替差損は、2026年12月15日公表の「2026年10月期 決算短信〔日本基準〕（連結）」に反映しております。 

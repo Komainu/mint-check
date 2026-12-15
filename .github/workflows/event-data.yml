@@ -1,0 +1,43 @@
+# 10号 Japan Corporate Event Watch のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）から
+# 臨時報告書を読み、枝 event-data の events.json に書く。店はこの JSON を読むだけ。
+# 出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: event data
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product10-japan-corporate-event-watch]
+    paths: ["scripts/event-sync.ts", "lib/products/japan-corporate-event-watch/parse.ts", ".github/workflows/event-data.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: event-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin event-data; then git show FETCH_HEAD:events.json > data/events.json || true; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/event-sync.ts data/events.json
+      - name: 枝 event-data に書く
+        run: |
+          cd data
+          git init -q -b event-data
+          git config user.name "event-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add events.json
+          git commit -qm "event data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" event-data

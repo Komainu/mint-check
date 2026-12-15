@@ -29,7 +29,7 @@ async function main() {
   const oa = (await (await get("/openapi.json")).json()) as any;
   expect("openapi の servers が新しい起点", oa.servers?.[0]?.url === ORIGIN);
   const wk = (await (await get("/.well-known/x402")).json()) as any;
-  expect(".well-known/x402 に9商品", Array.isArray(wk.resources) && wk.resources.length === 9);
+  expect(".well-known/x402 に10商品", Array.isArray(wk.resources) && wk.resources.length === 10);
 
   const m = await get("/.well-known/ai-tool/mint-check.json");
   const mj = (await m.json()) as any;
@@ -42,7 +42,7 @@ async function main() {
   expect("openapi に連絡先", oa.info?.contact?.email?.includes("@") === true);
 
   const pr = (await (await get("/api/products")).json()) as any;
-  expect("商品一覧に9つ", pr.products.length === 9);
+  expect("商品一覧に10つ", pr.products.length === 10);
   expect("知らない場所は 404", (await get("/nope")).status === 404);
 
   console.log(failed ? `\n${failed} 件失敗` : "\nすべて通過");
