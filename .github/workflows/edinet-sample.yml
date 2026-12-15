@@ -21,7 +21,7 @@ jobs:
           codes = {"240","250","260","270","280","290","300","310","320","330","340","350"}
           found = []
           d = datetime.date.today()
-          for i in range(60):
+          for i in range(90):
               day = d - datetime.timedelta(days=i)
               try:
                   j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
@@ -34,25 +34,32 @@ jobs:
           print("=== found", len(found), collections.Counter(r["docTypeCode"] for r in found))
           for r in found[:80]:
               print(r["docID"], r["docTypeCode"], r["formCode"], r["ordinanceCode"], r["submitDateTime"], r["filerName"], "|subj:", r.get("subjectEdinetCode"), r.get("issuerEdinetCode"), "|", r["docDescription"], "csv", r["csvFlag"], "sec", r["secCode"], "parent", r.get("parentDocID"))
-          def dump(r, maxrows):
+          KEEP = ("NameOfSubjectCompany","OverviewOfPurchase","PurposesOfPurchase","PeriodOfPurchase","PriceOfPurchase","NumberOfShareCertificatesEtcIntendedToPurchase","RatioOfNumberOfVotingRights","HoldingRatioOfShareCertificatesEtcAfterPurchaseEtc","FundEtcForPurchase","DateOfCommencementOfSettlement","FullNameOrNameOf","NameOfFiler","FilingDateCoverPage","DocumentTitleCoverPage","Opinion","TenderOfferPeriod","SuccessOrFailure","NumberOfShareCertificatesEtcAcquired","NameAndResidentialAddressOrLocationOfTenderOfferor","EDINETCodeDEI","SecurityCodeDEI","Withdraw","NumberNumberOfVotingRights","NumberOfVotingRights","AmendmentFlagDEI","ReasonForFiling","DescriptionsOfTermsSpecifiedInItemsOfArticle27134")
+          def dump(r):
               try:
                   data = urllib.request.urlopen(f"{base}/documents/{r['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
               except Exception as e:
                   print("doc failed", r["docID"], type(e).__name__); return
               zf = zipfile.ZipFile(io.BytesIO(data))
-              print("=== DOC", r["docID"], r["docTypeCode"], r["filerName"], zf.namelist())
+              print("@@@BEGIN", r["docID"], r["docTypeCode"], r["edinetCode"], r.get("subjectEdinetCode"), r["submitDateTime"], r.get("parentDocID"))
               for n in zf.namelist():
                   if not n.endswith(".csv"): continue
-                  txt = zf.read(n).decode("utf-16")
-                  rows = list(csv.reader(io.StringIO(txt), delimiter="\t"))
-                  print("--- file", n, len(rows))
-                  for row in rows[1:maxrows]:
-                      if len(row) < 9: continue
-                      v = row[8].replace("\n"," ")
-                      print("@@", row[0], "|", row[1][:40], "|", row[2], "|", v[:600])
-          picked = []
-          for code in ("240","290","270","250"):
-              c = [r for r in found if r["docTypeCode"]==code and r["csvFlag"]=="1"]
-              picked += c[:2 if code=="240" else 1]
-          for r in picked: dump(r, 400)
+                  rows = list(csv.reader(io.StringIO(zf.read(n).decode("utf-16")), delimiter="\t"))
+                  for row in rows[1:]:
+                      if len(row) < 9 or not any(k in row[0] for k in KEEP): continue
+                      v = row[8].replace("\n"," ").replace("\r"," ")
+                      if "Purposes" in row[0] or "Opinion" in row[0]: v = v[:12000]
+                      print("@@", row[0], "|", row[2], "|", v)
+              print("@@@END", r["docID"])
+          picked = [r for r in found if r["docID"] in ("S100ZNBL","S100ZNT3","S100ZNIC","S100ZO1B","S100ZL2Y")]
+          picked += [r for r in found if r["docTypeCode"] in ("270",) and r["docID"] not in ("S100ZO1B",)][:3]
+          picked += [r for r in found if r["docTypeCode"] in ("260",)][:1]
+          for r in picked: dump(r)
+          try:
+              z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen("https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip", timeout=60).read()))
+              print("codelist files", z.namelist())
+              t = z.read(z.namelist()[0]).decode("cp932")
+              for line in t.splitlines()[:4]: print("CL", line)
+          except Exception as e:
+              print("codelist failed", type(e).__name__, e)
           PY
