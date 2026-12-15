@@ -144,6 +144,11 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.24.0（2026-12-15、未公開）9号商品 Japan Share Buyback Watch
+
+- 新商品 `GET /api/japan-share-buyback-watch`（$0.01）。日本の自社株買いの進み具合を、金融庁 EDINET の自己株券買付状況報告書（毎月、訂正も）から読み、事実だけを返す。決議ごとに決議日・取得期間と残り日数・上限（株数と金額）・累計の取得・進捗率・報告月の取得・平均の取得価格、会社ごとに発行済株式総数・自己株式数とその割合・処分した株数・月ごとの履歴。入力なしで期間中の決議を報告月の取得額の大きい順、`?code=`（証券コードか EDINET コード）で1社の詳しい記録、`?q=`（社名）、`?status=`（active / upcoming / completed / ended / all）、`?sort=`（last_month / size / ending_soon / progress）。投資法人の投資口も読む。無料の見本は `/api/japan-share-buyback-watch/sample`（件数と報告月の取得額の大きい3社）。「買うべきか」は言わない。出典 EDINET（PDL1.0）。
+- データは GitHub Actions（`.github/workflows/buyback-data.yml`、1時間ごと）が EDINET API で作り、枝 `buyback-data` に置く。12時間より古ければ 503（課金なし）。読み取りは実物の報告書269通で確かめ、届出に書かれた進捗率と全部一致。テスト `scripts/buyback-test.ts`（実物の書類の見本 `scripts/fixtures/buyback/`）。`scripts/tob-sync.ts` の `codeList` を共用にした。
+
 ### v0.23.0（2026-12-15、未公開）8号商品 Japan Tender Offer Watch
 
 - 新商品 `GET /api/japan-tender-offer-watch`（$0.02）。日本の公開買付け（TOB）を、金融庁 EDINET の公開買付届出書・訂正届出書・撤回届出書・公開買付報告書・意見表明報告書から読み、事実だけを返す。対象者と公開買付者、目的（完全子会社化・非公開化・MBO など）、期間と延長、買付価格と引上げの有無、公表日の前営業日の終値に対するプレミアム（1・3・6か月平均も）、買付予定数の下限・上限、買付け後の所有割合、買付代金、対象者の取締役会の意見（賛同・応募推奨／株主の判断に委ねる／中立／反対／留保）、結果（成立・不成立、応募数）。入力なしで期間中と最近のもの、`?code=`（対象者の証券コードか EDINET コード）、`?q=`（社名）、`?status=`、`?kind=`（third-party / issuer）で絞る。自社株の公開買付け（自社株買い）も載せる（`kind: "issuer"`、決済すると `completed`。下限・プレミアム・意見はない）。投資法人の「1口につき」の価格も読む。無料の見本は `/api/japan-tender-offer-watch/sample`（受付中で期限の近い3件と状態ごとの件数）。「応募すべきか」は言わない。出典 EDINET（PDL1.0）。

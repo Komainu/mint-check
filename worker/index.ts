@@ -24,6 +24,7 @@ import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
 import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
 import { runStakeWatchSample } from "../lib/products/japan-large-holding-watch/product";
 import { runTenderSample } from "../lib/products/japan-tender-offer-watch/product";
+import { runBuybackSample } from "../lib/products/japan-share-buyback-watch/product";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
 
 type Bindings = { HL_RADAR?: KvLike };
@@ -168,6 +169,12 @@ app.get("/api/japan-large-holding-watch/sample", async c => {
 // Japan Tender Offer Watch の無料の見本（受付中で期限の近い3件と件数）。料金所の外に置く。記録は枝 tob-data の tob.json
 app.get("/api/japan-tender-offer-watch/sample", async c => {
   const { result } = await cached("japan-tender-offer-watch:sample", () => runTenderSample(`${publicOrigin()}/api/japan-tender-offer-watch`));
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
+// Japan Share Buyback Watch の無料の見本（件数と報告月の取得額の大きい3社）。料金所の外に置く。記録は枝 buyback-data の index.json
+app.get("/api/japan-share-buyback-watch/sample", async c => {
+  const { result } = await cached("japan-share-buyback-watch:sample", () => runBuybackSample(`${publicOrigin()}/api/japan-share-buyback-watch`));
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 

@@ -1,0 +1,7 @@
+=== DOC S100ZNA2 220 170000 010 72030 トヨタ自動車株式会社 parent=None
+@@ jpcrp-sbr_cor:ReportingPeriodCoverPage | FilingDateInstant | 自 2026年11月１日 至 2026年11月30日
+@@ jpcrp-sbr_cor:ClassesOfSharesTextBlock | FilingDateInstant | 株式の種類普通株式 
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfShareholdersMeetingTextBlock | FilingDateInstant | 当該事項はありません。
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfBoardOfDirectorsMeetingTextBlock | FilingDateInstant | 　2026年11月30日現在区分株式数(株)価額の総額(円)取締役会(2026年８月４日および2026年11月５日)での決議状況(取得期間2026年８月５日～2027年８月４日) 610,000,000（上限）1,300,000,000,000（上限）報告月における取得自己株式(取得日)－月－日－－計－－－報告月末現在の累計取得自己株式 108,933,600329,999,973,850自己株式取得の進捗状況(％) 17.8625.38 (注)１自己株式取得の理由・・・株式市場からの評価や足元の株価水準等を踏まえ、機動的な自己株式取得を実施し、資本効率向上を図るため。 ２2026年11月５日開催の取締役会において、当社普通株式の公開買付けによる取得を決議しました。その概要は以下のとおりです。買付け等の期間：2026年11月６日から2026年12月７日まで（21営業日）買付け等の価格：１株につき金2,725円買付予定数：108,750,741株決済の開始日：2026年12月29日  
+@@ jpcrp-sbr_cor:DisposalsOfTreasurySharesTextBlock | FilingDateInstant | 当該事項はありません。 
+@@ jpcrp-sbr_cor:HoldingOfTreasurySharesTextBlock | FilingDateInstant | 　2026年11月30日現在報告月末日における保有状況株式数(株)発行済株式総数14,594,987,460保有自己株式数2,860,535,456 （注）保有自己株式数には、単元未満株式の買取請求により取得した自己株式などが含まれております。　　　なお、株式付与ESOP信託が保有する当社株式は含まれておりません。

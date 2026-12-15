@@ -1,0 +1,7 @@
+=== DOC S100ZLCP 220 170000 010 78030 株式会社ブシロード parent=None
+@@ jpcrp-sbr_cor:ReportingPeriodCoverPage | FilingDateInstant | 自　2026年11月１日　至　2026年11月30日
+@@ jpcrp-sbr_cor:ClassesOfSharesTextBlock | FilingDateInstant | 株式の種類　　　普通株式 
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfShareholdersMeetingTextBlock | FilingDateInstant | （１）【株主総会決議による取得の状況】　該当事項はありません。
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfBoardOfDirectorsMeetingTextBlock | FilingDateInstant | （２）【取締役会決議による取得の状況】2026年11月30日現在 区分株式数（株）価額の総額（円）取締役会（2026年６月30日）での決議状況（取得期間　2026年７月１日～2026年11月12日）（注）8,000,0002,000,000,000報告月における取得自己株式（取得日）－－－計－－－報告月末現在の累計取得自己株式2,845,7001,170,597,600自己株式取得の進捗状況（％）35.57%58.53%（注）2026年６月30日開催の取締役会において、取得期間を2026年７月１日から2026年12月31日までとする旨を決議しておりましたが、2026年11月12日開催の取締役会において、自己株式の取得を中止することを決議し、同日付で終了いたしました。 
+@@ jpcrp-sbr_cor:DisposalsOfTreasurySharesTextBlock | FilingDateInstant | ２【処理状況】　該当事項はありません。  
+@@ jpcrp-sbr_cor:HoldingOfTreasurySharesTextBlock | FilingDateInstant | ３【保有状況】2026年11月30日現在 報告月末日における保有状況株式数（株）発行済株式総数 137,869,100保有自己株式数4,438,634 

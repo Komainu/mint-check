@@ -10,8 +10,9 @@ import { baseTokenCheck } from "./base-token-check/product";
 import { japanIpoFacts } from "./japan-ipo-facts/product";
 import { japanLargeHoldingWatch } from "./japan-large-holding-watch/product";
 import { japanTenderOfferWatch } from "./japan-tender-offer-watch/product";
+import { japanShareBuybackWatch } from "./japan-share-buyback-watch/product";
 
-export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch];
+export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch];
 
 export function findProduct(slug: string): Product | undefined {
   return PRODUCTS.find(p => p.slug === slug);

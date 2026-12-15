@@ -1,0 +1,49 @@
+# 9号 Japan Share Buyback Watch のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）から
+# 自己株券買付状況報告書（訂正を含む）を読み、枝 buyback-data の index.json と c/<EDINETコード>.json に書く。
+# state.json は読んだ書類の記録（次の回で続きから読むため）。店は index.json と c/ を読むだけ。
+# 出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: buyback data
+on:
+  schedule:
+    - cron: "35 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product9-japan-share-buyback-watch]
+    paths:
+      - "scripts/buyback-sync.ts"
+      - "lib/products/japan-share-buyback-watch/parse.ts"
+      - "lib/products/japan-share-buyback-watch/data.ts"
+      - ".github/workflows/buyback-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: buyback-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin buyback-data; then git archive FETCH_HEAD | tar -x -C data || true; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/buyback-sync.ts data
+      - name: 枝 buyback-data に書く
+        run: |
+          cd data
+          git init -q -b buyback-data
+          git config user.name "buyback-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "buyback data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" buyback-data

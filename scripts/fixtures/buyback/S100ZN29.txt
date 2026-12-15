@@ -1,0 +1,43 @@
+=== DOC S100ZN29 220 253000 030 None ＳＯＳｉＬＡ物流リート投資法人 parent=None
+@@ 要素ID | コンテキストID | 値
+@@ jpdei_cor:NumberOfSubmissionDEI | FilingDateInstant | 1
+@@ jpsps-sbr_cor:DocumentTitleCoverPage | FilingDateInstant | 自己株券買付状況報告書
+@@ jpsps-sbr_cor:ClauseOfStipulationCoverPage | FilingDateInstant | 金融商品取引法第24条の6第1項
+@@ jpsps-sbr_cor:PlaceOfFilingCoverPage | FilingDateInstant | 関東財務局長
+@@ jpsps-sbr_cor:FilingDateCoverPage | FilingDateInstant | 2026-12-10
+@@ jpsps-sbr_cor:ReportingPeriodCoverPage | FilingDateInstant | 自　2026年11月1日　至　2026年11月30日
+@@ jpsps-sbr_cor:IssuerNameCoverPage | FilingDateInstant | SOSiLA物流リート投資法人
+@@ jpsps-sbr_cor:TitleAndNameOfRepresentativeCoverPage | FilingDateInstant | 執行役員　　佐藤　友明
+@@ jpsps-sbr_cor:AddressOfRegisteredHeadquarterCoverPage | FilingDateInstant | 東京都中央区京橋一丁目17番10号
+@@ jpsps-sbr_cor:NameOfContactPersonCoverPage | FilingDateInstant | 住商リアルティ・マネジメント株式会社上場リート事業部長　　松浦　剛
+@@ jpsps-sbr_cor:TelephoneNumberCoverPage | FilingDateInstant | 03-4346-0579
+@@ jpsps-sbr_cor:PlaceForPublicInspectionCoverPageTextBlock | FilingDateInstant | 株式会社東京証券取引所（東京都中央区日本橋兜町2番1号）
+@@ jpdei_cor:EDINETCodeDEI | FilingDateInstant | E35254
+@@ jpdei_cor:FundCodeDEI | FilingDateInstant | G13594
+@@ jpdei_cor:SecurityCodeDEI | FilingDateInstant | 29790
+@@ jpdei_cor:FilerNameInJapaneseDEI | FilingDateInstant | ＳＯＳｉＬＡ物流リート投資法人
+@@ jpdei_cor:FilerNameInEnglishDEI | FilingDateInstant | SOSiLA Logistics REIT, Inc.
+@@ jpdei_cor:FundNameInJapaneseDEI | FilingDateInstant | ＳＯＳｉＬＡ物流リート投資法人
+@@ jpdei_cor:FundNameInEnglishDEI | FilingDateInstant | SOSiLA Logistics REIT, Inc.
+@@ jpdei_cor:CabinetOfficeOrdinanceDEI | FilingDateInstant | 特定有価証券の内容等の開示に関する内閣府令
+@@ jpdei_cor:DocumentTypeDEI | FilingDateInstant | 第二十五号の三様式
+@@ jpdei_cor:AccountingStandardsDEI | FilingDateInstant | －
+@@ jpdei_cor:WhetherConsolidatedFinancialStatementsArePreparedDEI | FilingDateInstant | －
+@@ jpdei_cor:IndustryCodeWhenConsolidatedFinancialStatementsArePreparedInAccordanceWithIndustrySpecificRegulationsDEI | FilingDateInstant | －
+@@ jpdei_cor:IndustryCodeWhenFinancialStatementsArePreparedInAccordanceWithIndustrySpecificRegulationsDEI | FilingDateInstant | －
+@@ jpdei_cor:CurrentFiscalYearStartDateDEI | FilingDateInstant | －
+@@ jpdei_cor:CurrentPeriodEndDateDEI | FilingDateInstant | －
+@@ jpdei_cor:TypeOfCurrentPeriodDEI | FilingDateInstant | －
+@@ jpdei_cor:CurrentFiscalYearEndDateDEI | FilingDateInstant | －
+@@ jpdei_cor:PreviousFiscalYearStartDateDEI | FilingDateInstant | －
+@@ jpdei_cor:ComparativePeriodEndDateDEI | FilingDateInstant | －
+@@ jpdei_cor:PreviousFiscalYearEndDateDEI | FilingDateInstant | －
+@@ jpdei_cor:NextFiscalYearStartDateDEI | FilingDateInstant | －
+@@ jpdei_cor:EndDateOfQuarterlyOrSemiAnnualPeriodOfNextFiscalYearDEI | FilingDateInstant | －
+@@ jpdei_cor:AmendmentFlagDEI | FilingDateInstant | false
+@@ jpdei_cor:IdentificationOfDocumentSubjectToAmendmentDEI | FilingDateInstant | －
+@@ jpdei_cor:ReportAmendmentFlagDEI | FilingDateInstant | false
+@@ jpdei_cor:XBRLAmendmentFlagDEI | FilingDateInstant | false
+@@ jpsps-sbr_cor:AcquisitionsOfTreasurySharesTextBlock | FilingDateInstant | １【取得状況】2026年11月30日現在区分投資口数（口）価額の総額（円）役員会（2026年9月28日）での決議状況（注1）（取得期間　2026年9月29日～2026年11月13日）（注2）12,0001,000,000,000報告月における取得自己投資口（取得日）（注2）11月2日0011月4日0011月5日0011月6日0011月9日0011月10日0011月11日0011月12日0011月13日00計-00報告月末現在の累計取得自己投資口10,333999,923,000自己投資口取得の進捗状況（％）（注3） 86.1100.0 （注1）2026年9月28日開催の役員会において、証券会社との自己投資口取得に係る取引一任契約に基づく東京証券取引所における市場買付による自己投資口の取得を決議しました。（注2）「取得期間」及び「報告月における取得自己投資口（取得日）」は約定ベースで記載しています。（注3）小数第2位を四捨五入して記載しています。 
+@@ jpsps-sbr_cor:DisposalsOfTreasurySharesTextBlock | FilingDateInstant | ２【処理状況】区分報告月における処分投資口数（口）処分価額の総額（円）取引所金融商品市場において行う取引による売却を行った自己投資口（処分日）  -月-日--計---店頭売買有価証券市場において行う取引による売却を行った自己投資口（処分日）  -月-日--計---消却の処分を行った取得自己投資口（消却日）  11月30日10,333999,923,000計-10,333999,923,000合併に係る移転を行った取得自己投資口（移転日）  -月-日--計---その他（処分日）  -月-日--計---合計10,333999,923,000 
+@@ jpsps-sbr_cor:HoldingOfTreasurySharesTextBlock | FilingDateInstant | ３【保有状況】2026年11月30日現在報告月末日における保有状況投資口数（口）発行済投資口総数717,167保有自己投資口数- 

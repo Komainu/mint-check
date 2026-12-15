@@ -1,0 +1,7 @@
+=== DOC S100ZN5H 220 170000 010 94010 株式会社ＴＢＳホールディングス parent=None
+@@ jpcrp-sbr_cor:ReportingPeriodCoverPage | FilingDateInstant | 自　2026年11月１日　至　2026年11月30日
+@@ jpcrp-sbr_cor:ClassesOfSharesTextBlock | FilingDateInstant | 株式の種類　　　普通株式
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfShareholdersMeetingTextBlock | FilingDateInstant | （１）【株主総会決議による取得の状況】　該当事項はありません。 
+@@ jpcrp-sbr_cor:AcquisitionsByResolutionOfBoardOfDirectorsMeetingTextBlock | FilingDateInstant | （２）【取締役会決議による取得の状況】2026年11月30日現在 区分株式数（株）価額の総額（円）取締役会（2026年５月14日）での決議状況（取得期間2026年５月15日～2027年２月26日）（注）３6,500,00036,000,000,000報告月における取得自己株式（取得日）－月－日－－計－－－報告月末現在の累計取得自己株式4,732,80028,821,019,700自己株式取得の進捗状況（％）72.8180.06（注）１.上記取締役会において、自己株式の取得方法は取引一任方式による東京証券取引所における市場買付け及び自         己株式立会外買付取引（ToSTNeT-3）による買付けとすることを決議しております。　　　２.取得期間及び取得自己株式（取得日）は約定日基準で記載しております。　　　３.2026年12月３日開催の取締役会において、2026年５月14日開催の取締役会にて決議された自己株式の取得枠拡         大及び取得期間の延長に関して次のとおり決議しております。 決議取得期間株式数（株）価額の総額（円）2026年12月３日取締役会2026年５月15日～2027年３月31日9,000,00048,000,000,0002026年５月14日取締役会2026年５月15日～2027年２月26日6,500,00036,000,000,000
+@@ jpcrp-sbr_cor:DisposalsOfTreasurySharesTextBlock | FilingDateInstant | ２【処理状況】該当事項はありません。
+@@ jpcrp-sbr_cor:HoldingOfTreasurySharesTextBlock | FilingDateInstant | ３【保有状況】2026年11月30日現在 報告月末日における保有状況株式数（株）発行済株式総数161,091,065保有自己株式数5,214,204（注）１．保有自己株式数には、単元未満株式の買取請求により取得した自己株式を含んでおります。　　　２．保有自己株式数には、株式付与ESOP信託及び役員向け株式交付信託が所有する当社株式を含めておりません。

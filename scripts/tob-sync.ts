@@ -106,7 +106,7 @@ export function csvLine(line: string): string[] {
 }
 
 /** EDINET コード一覧（Shift_JIS の CSV）から、証券コードと英語名を引く表を作る */
-async function codeList(): Promise<Map<string, { secCode: string | null; nameEn: string | null; name: string }>> {
+export async function codeList(): Promise<Map<string, { secCode: string | null; nameEn: string | null; name: string }>> {
   const res = await fetch(CODELIST, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
