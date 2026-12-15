@@ -15,32 +15,12 @@ jobs:
           KEY: ${{ secrets.EDINET_API_KEY }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, datetime, time, zipfile, io, csv, collections
+          import os, urllib.request, zipfile, io, csv
           key = os.environ["KEY"]
-          base = "https://api.edinet-fsa.go.jp/api/v2"
-          found = []
-          d = datetime.date.today()
-          for i in range(21):
-              day = d - datetime.timedelta(days=i)
-              try:
-                  j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
-              except Exception as e:
-                  print("list failed", day, type(e).__name__); continue
-              for r in j.get("results") or []:
-                  if r.get("docTypeCode") in ("180","190"): found.append(r)
-              time.sleep(0.25)
-          print("=== found", len(found), collections.Counter((r["docTypeCode"], r["csvFlag"], r["ordinanceCode"], r["formCode"]) for r in found))
-          for r in found[:40]:
-              print("L", r["docID"], r["docTypeCode"], r["secCode"], r["filerName"], "|", r["docDescription"], "| csv", r["csvFlag"], "| parent", r.get("parentDocID"))
-          n = 0
-          for r in found:
-              if r["csvFlag"] != "1" or r["docTypeCode"] != "180" or r["formCode"] != "053000": continue
-              try:
-                  data = urllib.request.urlopen(f"{base}/documents/{r['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
-              except Exception as e:
-                  print("doc failed", type(e).__name__); continue
+          for doc in ("S100ZL06",):
+              data = urllib.request.urlopen(f"https://api.edinet-fsa.go.jp/api/v2/documents/{doc}?type=5&Subscription-Key={key}", timeout=60).read()
               zf = zipfile.ZipFile(io.BytesIO(data))
-              print("@@@BEGIN", r["docID"], r["secCode"], r["filerName"], [x for x in zf.namelist() if x.endswith(".csv")])
+              print("@@@BEGIN", doc)
               for name in zf.namelist():
                   if not name.endswith(".csv"): continue
                   for row in list(csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"))[1:]:
@@ -48,8 +28,5 @@ jobs:
                       v = row[8].replace("\n", " ")
                       print("@@", row[0], "|", row[2], "|", v[:800])
                       for k in range(800, len(v), 800): print("++" + v[k:k+800])
-              print("@@@END", r["docID"])
-              n += 1
-              if n >= 45: break
-              time.sleep(0.3)
+              print("@@@END", doc)
           PY
