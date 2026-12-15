@@ -20,7 +20,7 @@ jobs:
           base = "https://api.edinet-fsa.go.jp/api/v2"
           found = []
           d = datetime.date.today()
-          for i in range(10):
+          for i in range(21):
               day = d - datetime.timedelta(days=i)
               try:
                   j = json.load(urllib.request.urlopen(f"{base}/documents.json?date={day}&type=2&Subscription-Key={key}", timeout=30))
@@ -34,7 +34,7 @@ jobs:
               print("L", r["docID"], r["docTypeCode"], r["secCode"], r["filerName"], "|", r["docDescription"], "| csv", r["csvFlag"], "| parent", r.get("parentDocID"))
           n = 0
           for r in found:
-              if r["csvFlag"] != "1" or r["docTypeCode"] != "180": continue
+              if r["csvFlag"] != "1" or r["docTypeCode"] != "180" or r["formCode"] != "053000": continue
               try:
                   data = urllib.request.urlopen(f"{base}/documents/{r['docID']}?type=5&Subscription-Key={key}", timeout=60).read()
               except Exception as e:
@@ -44,12 +44,11 @@ jobs:
               for name in zf.namelist():
                   if not name.endswith(".csv"): continue
                   for row in list(csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"))[1:]:
-                      if len(row) < 9 or row[0].startswith("jpdei"): continue
+                      if len(row) < 9 or row[0].startswith("jpdei") or "CoverPage" in row[0]: continue
                       v = row[8].replace("\n", " ")
-                      print("@@", row[0], "|", row[2], "|", v[:800])
-                      for k in range(800, min(len(v), 4000), 800): print("++" + v[k:k+800])
+                      print("@@", row[0], "|", row[2], "|", v[:1500])
               print("@@@END", r["docID"])
               n += 1
-              if n >= 12: break
+              if n >= 70: break
               time.sleep(0.3)
           PY
