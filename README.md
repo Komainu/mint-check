@@ -144,6 +144,11 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.23.0（2026-12-15、未公開）8号商品 Japan Tender Offer Watch
+
+- 新商品 `GET /api/japan-tender-offer-watch`（$0.01）。日本の公開買付（TOB）を、金融庁 EDINET の公開買付届出書・訂正届出書・撤回届出書・公開買付報告書・意見表明報告書から読み、1件ずつにまとめて返す。対象会社と証券コード、買付者、目的（完全子会社化・非公開化・MBO・自社株買い など）、1株の価格と引き上げの有無、期間と延長の有無、買付予定数の下限・上限、公表前日の終値に対するプレミアム、買付前後の所有割合、対象会社の意見（賛同・応募推奨・中立）、結果（成立・不成立、応募と買付の株数）、書類へのリンク。入力なしで受付中のもの（期限の近い順）、`code`・`q`・`status`（open/recent/all）・`kind`・`days`（1〜90）・`limit` で絞る。状況は問い合わせのたびに日本時間の今日で決める。評価や応募の勧めは返さない。無料の見本は `/api/japan-tender-offer-watch/sample`（受付中で期限の近い3件と件数）。出典 EDINET（PDL1.0）を結果に書く。
+- データは GitHub Actions（`.github/workflows/tob-data.yml`、1時間ごと、Secrets の `EDINET_API_KEY`）が `scripts/tob-sync.ts` で作り、枝 `tob-data` に `tob.json`（店が読む）と `state.json`（次の回用）を置く。初回は150日分、以後は直近10日分を見直す。店は読むだけ。6時間より古い・読めないときは 503/502、見つからないときは 404（いずれも課金なし）。テスト `scripts/tob-test.ts`（実物の書類の見本 `scripts/fixtures/tob/`）。
+
 ### v0.22.0（2026-12-15、未公開）5号商品 Japan Large Holding Watch
 
 - 新商品 `GET /api/japan-large-holding-watch`（$0.01）。日本の大量保有報告書・変更報告書（5%ルールの届出）を、金融庁 EDINET から読んで返す。発行者名と証券コード、提出者、報告書の種類、保有割合の今と直前と増減、提出者ごとの割合・保有目的・重要提案行為等、報告義務発生日、書類へのリンク。`code`・`filer`・`days`（1〜30）・`type`・`limit` で絞る。無料の見本は `/api/japan-large-holding-watch/sample`（直近3件）。出典 EDINET（PDL1.0）を結果に書く。

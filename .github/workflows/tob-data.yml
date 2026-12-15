@@ -1,0 +1,48 @@
+# 8号 Japan Tender Offer Watch のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）から
+# 公開買付の書類（届出書・訂正・撤回・報告書・意見表明）を読み、枝 tob-data の tob.json（店が読む）と state.json（次の回用）に書く。
+# 出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: tob data
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product8-japan-tender-offer-watch]
+    paths:
+      - "scripts/tob-sync.ts"
+      - "lib/products/japan-tender-offer-watch/parse.ts"
+      - "lib/products/japan-tender-offer-watch/cases.ts"
+      - ".github/workflows/tob-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: tob-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin tob-data; then git show FETCH_HEAD:state.json > data/state.json || rm -f data/state.json; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/tob-sync.ts data
+      - name: 枝 tob-data に書く
+        run: |
+          cd data
+          git init -q -b tob-data
+          git config user.name "tob-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add tob.json state.json
+          git commit -qm "tob data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" tob-data

@@ -4,11 +4,12 @@ Base で x402 の有料 API（オンチェーンの点検）を売る店のリ�
 
 ## 何があるか
 
-- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check・Japan IPO Facts・Japan Large Holding Watch）。商品を足すときは `npm run new-product`
+- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check・Japan IPO Facts・Japan Large Holding Watch・Japan Tender Offer Watch）。商品を足すときは `npm run new-product`
 - `lib/shop/` 料金所・売上記録（Notion へ自動で1行）・照会対象の記録・発見用ファイル（`/SKILL.md`・`/llms.txt`・`/openapi.json`・`/.well-known/x402`）
 - `worker/index.ts` 本番の入口（Cloudflare Workers、https://mint-check.xakahiro.workers.dev ）。Hyperliquid Funding Radar の新規上場の記録は KV（`HL_RADAR`）と5分ごとの定期実行（`scheduled`）で持つ。`app/` は旧 Vercel 版で同じ `lib/` を使う
 - Japan IPO Facts のデータは GitHub Actions（`.github/workflows/ipo-data.yml`、1時間ごと、Secrets の `EDINET_API_KEY`）が EDINET API から作り、枝 `ipo-data` の `ipo.json` に置く。店はそれを読むだけ（Workers の CPU 制限のため）。評価の印は付けない（投資助言にしない）
 - Japan Large Holding Watch（大量保有報告書）のデータも同じ作り: GitHub Actions（`.github/workflows/stake-data.yml`、1時間ごと、同じ Secrets の `EDINET_API_KEY`）が `scripts/stake-sync.ts` で書類一覧と CSV を読み、枝 `stake-data` の `stake.json` に置く。店はそれを読むだけ。データは PDL1.0 で、出典と加工の表示を返事に入れる
+- Japan Tender Offer Watch（公開買付）のデータも同じ作り: GitHub Actions（`.github/workflows/tob-data.yml`、1時間ごと、同じ `EDINET_API_KEY`）が `scripts/tob-sync.ts` で公開買付の書類を読み、枝 `tob-data` の `tob.json`（店が読む）と `state.json`（次の回用）に置く。状況（受付中など）は店が問い合わせのたびに日本時間で決める。評価や応募の勧めは返さない
 - `packages/x402-precheck/` 無料の部品（npm `x402-precheck`）
 - `packages/x402-precheck-mcp/` MCP サーバー（npm `@sankaku1128/x402-precheck-mcp`、公式 MCP Registry `io.github.Komainu/x402-precheck-mcp`）。名前は頭の `@sankaku1128/` まで必ず書く
 

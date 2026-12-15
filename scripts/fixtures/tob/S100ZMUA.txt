@@ -1,0 +1,4 @@
+@@ jptoo-tor_cor:HoldingRatioOfShareCertificatesEtcAfterPurchaseEtc | FilingDateInstant | 0.6438
+@@ jptoo-tor_cor:NameOfSubjectCompanyTextBlock | FilingDateInstant | （１）【対象者名】大黒屋ホールディングス株式会社 
+@@ jptoo-tor_cor:SuccessOrFailureOfTenderOfferTextBlock | FilingDateInstant | （１）【公開買付けの成否】　本公開買付けにおいては、本公開買付けに応募された株券等（以下「応募株券等」といいます。）の総数が買付予定数の下限（485,055,672株）に満たない場合は、応募株券等の全部の買付け等を行わない旨、及び、応募株券等の総数が買付予定数の上限（485,055,672株）を超える場合は、その超える部分の全部又は一部の買付け等を行わず、法第27条の13第５項及び府令第32条に規定するあん分比例の方式により、株券等の買付け等に係る受渡しその他の決済を行う旨の条件を付しておりましたが、応募株券等の総数（485,055,772株）が買付予定数の上限（485,055,672株）を超えましたので、本公開買付けに係る公開買付開始公告及び公開買付届出書に記載のとおり、その超える部分の全部又は一部の買付け等を行わないものとし、法第27条の13第５項及び府令第32条に規定するあん分比例の方式により、株券等の買付け等に係る受渡しその他の決済を行います。 
+@@ jptoo-tor_cor:NumberOfShareCertificatesEtcAcquiredByPurchaseEtcTextBlock | FilingDateInstant | （３）【買付け等を行った株券等の数】株券等の種類株式に換算した応募数株式に換算した買付数株券485,055,772（株）485,055,700（株）新株予約権証券――新株予約権付社債券――株券等信託受益証券（　　　）――株券等預託証券（　　　　　）――合計485,055,772485,055,700（潜在株券等の数の合計）―（―） 
