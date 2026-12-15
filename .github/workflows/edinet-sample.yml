@@ -48,11 +48,11 @@ jobs:
                   for row in rows[1:]:
                       if len(row) < 9 or not any(k in row[0] for k in KEEP): continue
                       v = row[8].replace("\n"," ").replace("\r"," ")
-                      pass
-                      print("@@", row[0], "|", row[2], "|", v)
+                      print("@@", row[0], "|", row[2], "|", v[:800])
+                      for k in range(800, len(v), 800): print("++" + v[k:k+800])
               print("@@@END", r["docID"])
           picked = [r for r in found if r["docID"] in ("S100ZNBL","S100ZNT3","S100ZNIC","S100ZO1B","S100ZL2Y")]
-          picked += [r for r in found if r["docTypeCode"] in ("270",) and r["docID"] not in ("S100ZO1B",)][:3]
+          picked += [r for r in found if r["docTypeCode"]=="250"][:3] + [r for r in found if r["docTypeCode"]=="290"][:2]
           picked += [r for r in found if r["docTypeCode"] in ("260",)][:1]
           for r in picked: dump(r)
           try:
