@@ -23,6 +23,7 @@ import { productPath, type Product } from "../lib/shop/types";
 import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
 import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
 import { runStakeWatchSample } from "../lib/products/japan-large-holding-watch/product";
+import { runTenderSample } from "../lib/products/japan-tender-offer-watch/product";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
 
 type Bindings = { HL_RADAR?: KvLike };
@@ -161,6 +162,12 @@ app.get("/api/japan-large-holding-watch/sample", async c => {
   const { result } = await cached("japan-large-holding-watch:sample", () =>
     runStakeWatchSample(`${publicOrigin()}/api/japan-large-holding-watch`),
   );
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
+// Japan Tender Offer Watch の無料の見本（受付中で期限の近い3件と件数）。料金所の外に置く。記録は枝 tob-data の tob.json
+app.get("/api/japan-tender-offer-watch/sample", async c => {
+  const { result } = await cached("japan-tender-offer-watch:sample", () => runTenderSample(`${publicOrigin()}/api/japan-tender-offer-watch`));
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 

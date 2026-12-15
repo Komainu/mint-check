@@ -30,7 +30,7 @@ export interface TobData {
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
 const CODELIST = "https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip";
-const PARSER = 2;
+const PARSER = 3;
 const SOURCE = "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";
 
 type DocMeta = {
@@ -46,21 +46,27 @@ type DocMeta = {
 };
 
 export function tobRowsFromZip(zip: Uint8Array): XbrlRow[] {
-  const files = unzipSync(zip, { filter: f => /XBRL_TO_CSV\/jptoo.*\.csv$/.test(f.name) });
+  const files = unzipSync(zip, { filter: f => /XBRL_TO_CSV\/jpto[oi].*\.csv$/.test(f.name) });
   const out: XbrlRow[] = [];
   for (const data of Object.values(files)) out.push(...parseEdinetCsv(new TextDecoder("utf-16le").decode(data)));
   return out;
 }
 
-/** 書類を「公開買付者>対象者」の組に振り分ける鍵。対象外なら null */
-export function pairKey(d: Pick<DocMeta, "docTypeCode" | "edinetCode" | "subjectEdinetCode" | "ordinanceCode" | "withdrawalStatus">): { key: string; offeror: string; target: string } | null {
-  if (!DOC_TYPES[d.docTypeCode] || d.ordinanceCode !== "040" || d.withdrawalStatus === "1") return null;
+/** 書類を「公開買付者>対象者」の組に振り分ける鍵。対象外なら null。
+ * 自社株の公開買付け（府令050）は買付者と対象者が同じ会社なので「E01602>E01602」の形 */
+export function pairKey(d: Pick<DocMeta, "docTypeCode" | "edinetCode" | "subjectEdinetCode" | "ordinanceCode" | "withdrawalStatus">): { key: string; offeror: string; target: string; issuer: boolean } | null {
+  if (!DOC_TYPES[d.docTypeCode] || d.withdrawalStatus === "1") return null;
+  if (d.ordinanceCode === "050") {
+    if (!d.edinetCode || (d.subjectEdinetCode && d.subjectEdinetCode !== d.edinetCode)) return null;
+    return { key: `${d.edinetCode}>${d.edinetCode}`, offeror: d.edinetCode, target: d.edinetCode, issuer: true };
+  }
+  if (d.ordinanceCode !== "040") return null;
   if (!d.edinetCode || !d.subjectEdinetCode) return null;
   const opinion = d.docTypeCode === "290" || d.docTypeCode === "300";
   const offeror = opinion ? d.subjectEdinetCode : d.edinetCode;
   const target = opinion ? d.edinetCode : d.subjectEdinetCode;
   if (offeror === target) return null;
-  return { key: `${offeror}>${target}`, offeror, target };
+  return { key: `${offeror}>${target}`, offeror, target, issuer: false };
 }
 
 async function getJson(url: string): Promise<unknown> {
@@ -156,8 +162,10 @@ async function main() {
   let fetched = 0;
   for (const [pk, docs] of metas) {
     const [offerorCode, targetCode] = pk.split(">");
+    const issuer = offerorCode === targetCode;
     const t: TenderOffer = data.tenders[pk] ?? {
       id: "",
+      kind: issuer ? "issuer" : "third-party",
       offeror: { name: names.get(offerorCode) ?? offerorCode, edinetCode: offerorCode },
       target: { name: names.get(targetCode) ?? targetCode, nameEn: null, edinetCode: targetCode, secCode: null },
       status: "unknown",
@@ -202,7 +210,7 @@ async function main() {
 
     try {
       if (terms && terms.docId !== t.parsed.terms && fetched < 80) {
-        const x = parseTerms(await rowsOf(terms.docId, key));
+        const x = parseTerms(await rowsOf(terms.docId, key), issuer);
         fetched++;
         if (x.offeror) t.offeror.name = x.offeror;
         if (x.target) t.target.name = x.target;
@@ -218,7 +226,7 @@ async function main() {
           settlementDate: x.settlementDate,
           premium: x.premium,
         });
-        if (t.targetOpinion.from !== "opinion_report") t.targetOpinion = { stance: classifyOpinion(x.targetOpinionText), text: x.targetOpinionText, from: x.targetOpinionText ? "tender_filing" : null };
+        if (!issuer && t.targetOpinion.from !== "opinion_report") t.targetOpinion = { stance: classifyOpinion(x.targetOpinionText), text: x.targetOpinionText, from: x.targetOpinionText ? "tender_filing" : null };
         t.parsed.terms = terms.docId;
         if (original && original.docId === terms.docId) {
           t.originalPriceYen = x.priceYen;
@@ -227,7 +235,7 @@ async function main() {
         }
       }
       if (original && original.docId !== t.parsed.original && fetched < 80) {
-        const o = parseTerms(await rowsOf(original.docId, key));
+        const o = parseTerms(await rowsOf(original.docId, key), issuer);
         fetched++;
         t.originalPriceYen = o.priceYen;
         t.parsed.originalTo = o.period.to;
@@ -240,7 +248,7 @@ async function main() {
         t.parsed.opinion = opinion.docId;
       }
       if (result && result.docId !== t.parsed.result && fetched < 80) {
-        t.result = parseResult(await rowsOf(result.docId, key));
+        t.result = parseResult(await rowsOf(result.docId, key), issuer);
         fetched++;
         t.parsed.result = result.docId;
       }

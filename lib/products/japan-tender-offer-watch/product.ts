@@ -6,7 +6,7 @@
  * 「応募すべきか」などの判断はしない（投資助言にしない）。
  * 公開後に説明・タグ・入出力・価格を変えたら manifest.version を上げ、OpenSea の記録も更新すること。
  */
-import type { Product } from "@/lib/shop/types";
+import type { Product, ProductResult } from "@/lib/shop/types";
 import type { TenderOffer } from "./parse";
 
 export const TOB_DATA_URL = "https://raw.githubusercontent.com/Komainu/mint-check/tob-data/tob.json";
@@ -39,6 +39,7 @@ function publicView(t: TenderOffer) {
 function brief(t: TenderOffer) {
   return {
     id: t.id,
+    kind: t.kind,
     target: t.target,
     offeror: t.offeror.name,
     status: t.status,
@@ -53,17 +54,24 @@ function brief(t: TenderOffer) {
   };
 }
 
-const STATUSES = ["open", "closed_awaiting_result", "succeeded", "failed", "withdrawn"];
+const STATUSES = ["open", "closed_awaiting_result", "succeeded", "failed", "completed", "withdrawn"];
+const KINDS = ["third-party", "issuer"];
+const DISCLAIMER =
+  "Facts read from public tender offer filings (third-party bids and issuer buybacks). Not investment advice; nothing here says whether to tender.";
 
 export async function runTenderWatch(input: Record<string, string | null>, now = Date.now()) {
   const code = (input.code ?? "").trim();
   const q = (input.q ?? "").trim();
   const status = (input.status ?? "").trim();
+  const kind = (input.kind ?? "").trim();
   if (code && !/^([0-9][0-9A-Z]{3}0?|E\d{5})$/i.test(code)) {
     return { status: 400, body: { error: `code must be the target's 4-character securities code (e.g. 7203) or an EDINET code (E12345). ${NOT_CHARGED}` } };
   }
   if (status && !STATUSES.includes(status)) {
     return { status: 400, body: { error: `status must be one of ${STATUSES.join(", ")}. ${NOT_CHARGED}` } };
+  }
+  if (kind && !KINDS.includes(kind)) {
+    return { status: 400, body: { error: `kind must be third-party or issuer. ${NOT_CHARGED}` } };
   }
   let data: TobData;
   try {
@@ -74,11 +82,11 @@ export async function runTenderWatch(input: Record<string, string | null>, now =
   if (!data.generatedAt || now - Date.parse(data.generatedAt) > STALE_MS) {
     return { status: 503, body: { error: `Tender offer data is out of date (last update ${data.generatedAt || "unknown"}). ${NOT_CHARGED}` } };
   }
-  const all = Object.values(data.tenders);
+  const all = Object.values(data.tenders).filter(t => !kind || t.kind === kind);
   const meta = {
     updatedAt: data.generatedAt,
     source: data.source,
-    disclaimer: "Facts read from public tender offer filings (third-party bids only; issuer buybacks excluded). Not investment advice; nothing here says whether to tender.",
+    disclaimer: DISCLAIMER,
   };
   if (code) {
     const c = code.toUpperCase().slice(0, code.toUpperCase().startsWith("E") ? 6 : 4);
@@ -99,13 +107,48 @@ export async function runTenderWatch(input: Record<string, string | null>, now =
   return { status: 200, body: { count: list.length, tenderOffers: list, hint: "Call again with ?code=<target securities code> for the full record.", ...meta } };
 }
 
+/** 無料の見本: 受付中で期限の近い3件（短い形）と、状態ごとの件数。支払いは不要 */
+export async function runTenderSample(paidUrl: string, now = Date.now()): Promise<ProductResult> {
+  let data: TobData;
+  try {
+    data = await loader();
+  } catch {
+    return { status: 503, body: { error: "Tender offer data could not be read." } };
+  }
+  if (!data.generatedAt || now - Date.parse(data.generatedAt) > STALE_MS) {
+    return { status: 503, body: { error: `Tender offer data is out of date (last update ${data.generatedAt || "unknown"}).` } };
+  }
+  const all = Object.values(data.tenders);
+  const counts: Record<string, number> = {};
+  for (const t of all) counts[t.status] = (counts[t.status] ?? 0) + 1;
+  const openSoonest = all
+    .filter(t => t.status === "open")
+    .sort((a, b) => (a.period.to ?? "9999").localeCompare(b.period.to ?? "9999"))
+    .slice(0, 3)
+    .map(brief);
+  return {
+    status: 200,
+    body: {
+      sample: true,
+      counts,
+      openEndingSoonest: openSoonest,
+      fullData: { url: paidUrl, price: price(), what: "Every tender offer on record with price history, shares, premium, ownership, board stance, result and filings. Filter by code, q, status or kind." },
+      updatedAt: data.generatedAt,
+      source: data.source,
+      disclaimer: DISCLAIMER,
+    },
+  };
+}
+
+const price = () => process.env.TOB_WATCH_PRICE || "$0.02";
+
 export const japanTenderOfferWatch: Product = {
   slug: "japan-tender-offer-watch",
   serviceName: "Japan Tender Offer Watch",
   description:
-    "Japanese tender offers (TOB) from the official EDINET filings, in English-keyed JSON: target and bidder, purpose (take-private, MBO, subsidiary), period and extensions, offer price and whether it was raised, premium to the pre-announcement close, min/max shares, ownership after, the target board's stance, and the final result. No input = open and recent bids; ?code=, ?q=name or ?status= to filter. Facts only, not investment advice. Source: EDINET (FSA), PDL1.0.",
+    "Japanese tender offers (TOB) from the official EDINET filings, in English-keyed JSON: target and bidder, purpose (take-private, MBO, subsidiary, own-share buyback), period and extensions, offer price and whether it was raised, premium to the pre-announcement close, min/max shares, ownership after, the target board's stance, and the result. No input = open and recent bids; filter by code, q, status or kind. Free sample at /sample. Facts only, not advice. Source: EDINET (FSA), PDL1.0.",
   tags: ["japan", "tender-offer", "m-and-a", "equities", "edinet"],
-  price: () => process.env.TOB_WATCH_PRICE || "$0.02",
+  price,
 
   bazaar: {
     inputExample: { code: "9603" },
@@ -117,11 +160,13 @@ export const japanTenderOfferWatch: Product = {
           pattern: "^([0-9][0-9A-Za-z]{3}0?|[Ee][0-9]{5})$",
         },
         q: { type: "string", description: "Optional. Target or bidder name search (Japanese or English)." },
-        status: { type: "string", enum: STATUSES, description: "Optional. Filter the list by status." },
+        status: { type: "string", enum: STATUSES, description: "Optional. Filter the list by status (completed = issuer buyback settled)." },
+        kind: { type: "string", enum: KINDS, description: "Optional. third-party = bid for another company; issuer = company buying back its own shares." },
       },
     },
     outputExample: {
       id: "S100ZNBL",
+      kind: "third-party",
       target: { name: "スバル興業株式会社", nameEn: "SUBARU ENTERPRISE CO.,LTD.", edinetCode: "E04599", secCode: "9632" },
       offeror: { name: "前田道路株式会社", edinetCode: "E00061" },
       status: "open",
@@ -145,7 +190,8 @@ export const japanTenderOfferWatch: Product = {
       properties: {
         code: { type: "string", description: "Optional target securities code or EDINET code." },
         q: { type: "string", description: "Optional target or bidder name search." },
-        status: { type: "string", description: "Optional status filter: open, closed_awaiting_result, succeeded, failed, withdrawn." },
+        status: { type: "string", description: "Optional status filter: open, closed_awaiting_result, succeeded, failed, completed, withdrawn." },
+        kind: { type: "string", description: "Optional: third-party or issuer." },
       },
     },
     outputs: {

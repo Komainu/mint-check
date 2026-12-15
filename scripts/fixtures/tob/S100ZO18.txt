@@ -1,0 +1,1 @@
+@@ jptoi_cor:NumberOfListedShareCertificatesEtcAcquiredByPurchaseEtcTextBlock | FilingDateInstant | （２）【買付け等を行った上場株券等の数】上場株券等の種類普通株式応募数（株）2,385,800買付数（株）2,385,800 

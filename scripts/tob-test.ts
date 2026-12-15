@@ -4,7 +4,7 @@
  */
 import { readFileSync } from "node:fs";
 import { classifyOpinion, opinionOf, parseResult, parseTerms, statusOf, type TenderOffer, type XbrlRow } from "../lib/products/japan-tender-offer-watch/parse";
-import { japanTenderOfferWatch, runTenderWatch, setTobLoader } from "../lib/products/japan-tender-offer-watch/product";
+import { japanTenderOfferWatch, runTenderSample, runTenderWatch, setTobLoader } from "../lib/products/japan-tender-offer-watch/product";
 import { csvLine, pairKey } from "./tob-sync";
 
 let failed = 0;
@@ -52,10 +52,21 @@ async function main() {
   expect("報告書: 成立・応募数・買付け後 55.88%", r.outcome === "succeeded" && r.tenderedShares === 169544 && r.acquiredShares === 169544 && r.ownershipAfterPct === 55.88);
   expect("下限に満たなければ不成立", parseResult([{ element: "jptoo-tor_cor:SuccessOrFailureOfTenderOfferTextBlock", context: "FilingDateInstant", value: "応募株券等の総数が買付予定数の下限に満たなかったため、応募株券等の全部の買付け等を行いません。" }]).outcome === "failed");
 
+  // 自社株の公開買付け（ジェイテクト、府令050・CSV は jptoi）
+  const j = parseTerms(load("S100ZK8T"), true);
+  expect("自社株: 1,733円・期間20営業日・予定数=上限 1,100万株・下限なし", j.priceYen === 1733 && j.period.to === "2026-12-23" && j.period.businessDays === 20 && j.shares.planned === 11000000 && j.shares.maximum === 11000000 && j.shares.minimum === null);
+  expect("自社株: 目的・買付代金・決済日、プレミアムと MBO はなし", j.purpose === "自己株式の取得" && j.purchaseAmountYen === 19063000000 && j.settlementDate === "2027-01-21" && j.premium === null && !j.mbo);
+  const jr = parseResult(load("S100ZO18"), true);
+  expect("自社株の報告書: completed・応募 2,385,800 株", jr.outcome === "completed" && jr.tenderedShares === 2385800 && jr.acquiredShares === 2385800);
+  expect("投資法人の価格「1口につき」も読む", parseTerms([{ element: "jptoo-ton_cor:PriceOfPurchaseEtcTextBlock", context: "FilingDateInstant", value: "投資証券 投資口１口につき金98,500円" }]).priceYen === 98500);
+  expect("状態: 自社株の決済は completed", statusOf({ documents: [], result: jr, period: { from: "2026-11-01", to: "2026-11-28", businessDays: 20 } }, "2026-12-15") === "completed");
+
   // 書類の振り分け
   expect("届出書は 公開買付者>対象者", pairKey({ docTypeCode: "240", edinetCode: "E00061", subjectEdinetCode: "E04599", ordinanceCode: "040", withdrawalStatus: "0" })?.key === "E00061>E04599");
   expect("意見表明報告書は向きを入れ替えて同じ組に", pairKey({ docTypeCode: "290", edinetCode: "E04599", subjectEdinetCode: "E00061", ordinanceCode: "040", withdrawalStatus: "0" })?.key === "E00061>E04599");
-  expect("自社株の公開買付け（府令050）と大量保有報告書は対象外", pairKey({ docTypeCode: "270", edinetCode: "E05233", subjectEdinetCode: "E05233", ordinanceCode: "050", withdrawalStatus: "0" }) === null && pairKey({ docTypeCode: "350", edinetCode: "E1", subjectEdinetCode: "E2", ordinanceCode: "060", withdrawalStatus: "0" }) === null);
+  const own = pairKey({ docTypeCode: "270", edinetCode: "E05233", subjectEdinetCode: "E05233", ordinanceCode: "050", withdrawalStatus: "0" });
+  expect("自社株の公開買付け（府令050）は 自社>自社 の組", own?.key === "E05233>E05233" && own.issuer === true);
+  expect("大量保有報告書は対象外", pairKey({ docTypeCode: "350", edinetCode: "E1", subjectEdinetCode: "E2", ordinanceCode: "060", withdrawalStatus: "0" }) === null);
   const base = { documents: [] as TenderOffer["documents"], result: null, period: { from: "2026-12-01", to: "2026-12-20", businessDays: 14 } };
   expect("状態: 期間中→open、終了後→結果待ち、撤回", statusOf(base, "2026-12-15") === "open" && statusOf(base, "2026-12-21") === "closed_awaiting_result" && statusOf({ ...base, documents: [{ docId: "x", docType: "withdrawal", submittedAt: "" }] }, "2026-12-15") === "withdrawn");
 
@@ -64,6 +75,7 @@ async function main() {
   // 窓口
   const t: TenderOffer = {
     id: "S100ZNBL",
+    kind: "third-party",
     offeror: { name: "前田道路株式会社", edinetCode: "E00061" },
     target: { name: "スバル興業株式会社", nameEn: "SUBARU ENTERPRISE CO.,LTD.", edinetCode: "E04599", secCode: "9632" },
     status: "open",
@@ -78,9 +90,14 @@ async function main() {
     parsed: { terms: "S100ZNBL", original: "S100ZNBL", opinion: "S100ZNIC", result: null, originalTo: "2027-02-02" },
   };
   const now = Date.parse("2026-12-15T12:00:00Z");
-  setTobLoader(async () => ({ version: 1, generatedAt: "2026-12-15T11:00:00Z", source: "EDINET", tenders: { "E00061>E04599": t } }));
+  const own2: TenderOffer = { ...t, id: "S100ZK8T", kind: "issuer", offeror: { name: "株式会社ジェイテクト", edinetCode: "E01602" }, target: { name: "株式会社ジェイテクト", nameEn: null, edinetCode: "E01602", secCode: "6473" }, period: j.period, priceYen: 1733, premium: null };
+  setTobLoader(async () => ({ version: 1, generatedAt: "2026-12-15T11:00:00Z", source: "EDINET", tenders: { "E00061>E04599": t, "E01602>E01602": own2 } }));
   const list = await runTenderWatch({}, now);
-  expect("一覧は期間中のものを返す", list.status === 200 && (list.body as { count: number }).count === 1);
+  expect("一覧は期間中のものを返す（自社株も含む）", list.status === 200 && (list.body as { count: number }).count === 2);
+  expect("kind で絞れる", ((await runTenderWatch({ kind: "issuer" }, now)).body as { count: number }).count === 1 && (await runTenderWatch({ kind: "x" }, now)).status === 400);
+  const sample = await runTenderSample("https://example.com/api/japan-tender-offer-watch", now);
+  const sb = sample.body as { openEndingSoonest: { id: string }[]; counts: Record<string, number>; fullData: { url: string } };
+  expect("無料の見本: 期限の近い順・件数・有料の窓口", sample.status === 200 && sb.openEndingSoonest[0].id === "S100ZK8T" && sb.counts.open === 2 && sb.fullData.url.endsWith("/api/japan-tender-offer-watch") && !JSON.stringify(sb).includes('"parsed"'));
   const one = await runTenderWatch({ code: "9632" }, now);
   expect("証券コードで1件、内部の記録は返さない", one.status === 200 && !JSON.stringify(one.body).includes('"parsed"'));
   expect("社名で探せる", ((await runTenderWatch({ q: "スバル" }, now)).body as { count: number }).count === 1);

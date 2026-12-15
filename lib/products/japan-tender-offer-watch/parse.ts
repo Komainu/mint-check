@@ -42,7 +42,8 @@ export interface Premium {
 export type Opinion = "support_and_recommend" | "support_leave_to_holders" | "neutral" | "oppose" | "reserved" | "unknown";
 
 export interface TenderResult {
-  outcome: "succeeded" | "failed" | "unknown";
+  /** completed = 自社株の公開買付けの決済（成立・不成立の条件がない） */
+  outcome: "succeeded" | "failed" | "completed" | "unknown";
   tenderedShares: number | null;
   acquiredShares: number | null;
   ownershipAfterPct: number | null;
@@ -104,8 +105,11 @@ export function findPremium(text: string, priceYen: number | null): Premium | nu
 
 const pct = (s: string) => s.replace(/％/g, "%");
 
-/** 公開買付届出書（または訂正届出書に添付された最新の届出書）を読む */
-export function parseTerms(rows: XbrlRow[]): TenderTerms {
+/** 1株（投資法人は1口）あたりの価格。最初に出てくるもの（普通株式・投資口） */
+const PRICE = /(?:普通株式|投資口)?\s*1(?:株|口)につき[、,]?\s*金?\s*(\d{1,3}(?:,\d{3})*|\d+)\s*円/;
+
+/** 公開買付届出書（または訂正届出書に添付された最新の届出書）を読む。issuer = 自社株の公開買付け（府令050、CSV は jptoi） */
+export function parseTerms(rows: XbrlRow[], issuer = false): TenderTerms {
   const t = (n: string) => {
     const v = textOf(rows, n);
     return v == null ? null : pct(v);
@@ -113,15 +117,18 @@ export function parseTerms(rows: XbrlRow[]): TenderTerms {
   const overview = t("OverviewOfPurchaseEtcTextBlock") ?? "";
   const periodText = t("PeriodOfPurchaseEtcTextBlock") ?? overview;
   const priceText = t("PriceOfPurchaseEtcTextBlock") ?? overview;
-  const sharesText = t("NumberOfShareCertificatesEtcIntendedToPurchaseTextBlock") ?? "";
-  const fundText = t("FundEtcForPurchaseEtcTextBlock") ?? "";
+  const sharesText = t("NumberOfShareCertificatesEtcIntendedToPurchaseTextBlock") ?? t("NumberOfListedShareCertificatesEtcIntendedToPurchaseTextBlock") ?? "";
+  const fundText = t("FundEtcForPurchaseEtcTextBlock") ?? t("FundForPurchaseEtcTextBlock") ?? "";
   const purposes = t("PurposesOfPurchaseEtcTextBlock") ?? "";
 
-  const purpose = /公開買付けの目的\s*(.+?)\s*買付け等の期間/.exec(overview)?.[1]?.trim() ?? null;
+  const purpose = issuer ? "自己株式の取得" : (/公開買付けの目的\s*(.+?)\s*買付け等の期間/.exec(overview)?.[1]?.trim() ?? null);
   const period = /(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)[^0-9]{0,12}?から\s*(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)[^0-9]{0,12}?まで\s*\((\d+)営業日\)/.exec(periodText);
-  const price = /普通株式\s*1株につき[、,]?\s*金?\s*(\d{1,3}(?:,\d{3})*|\d+)\s*円/.exec(priceText) ?? /普通株式\s*1株につき[、,]?\s*金?\s*(\d{1,3}(?:,\d{3})*|\d+)\s*円/.exec(overview);
+  const price = PRICE.exec(priceText) ?? PRICE.exec(overview);
   const priceYen = toNum(price?.[1]);
-  const [planned, minimum, maximum] = cells(sharesText, /普通株式/, 3);
+  // 他社の公開買付けは「買付予定数・下限・上限」、自社株は「買付予定数・超過予定数・計」の表（自社株は予定数が上限）
+  const [planned, second, third] = cells(sharesText, /普通株式|投資口/, 3);
+  const minimum = issuer ? null : second;
+  const maximum = issuer ? planned : third;
   const amount = new RegExp(`買付代金\\s*\\(円\\)\\s*\\(a\\)\\s*(${NUM})`, "i").exec(fundText.replace(/[ａ]/g, "a"));
   const opinion = /対象者の意見\s*(.+?)(?:\s*\(注\d*\)|$)/.exec(overview)?.[1]?.trim() ?? null;
   const settle = t("DateOfCommencementOfSettlementTextBlock");
@@ -131,7 +138,7 @@ export function parseTerms(rows: XbrlRow[]): TenderTerms {
     offeror: t("FullNameOrNameOfFilerOfNotificationCoverPage"),
     target,
     purpose,
-    mbo: /マネジメント・バイアウト|MBO|ＭＢＯ/.test(overview + " " + purposes.slice(0, 3000)),
+    mbo: !issuer && /マネジメント・バイアウト|MBO|ＭＢＯ/.test(overview + " " + purposes.slice(0, 3000)),
     period: { from: jpDate(period?.[1]), to: jpDate(period?.[2]), businessDays: toNum(period?.[3]) },
     priceYen,
     shares: { planned, minimum, maximum },
@@ -140,7 +147,7 @@ export function parseTerms(rows: XbrlRow[]): TenderTerms {
     purchaseAmountYen: toNum(amount?.[1]),
     settlementDate: jpDate(settle),
     targetOpinionText: opinion ? opinion.slice(0, 200) : null,
-    premium: findPremium(purposes, priceYen),
+    premium: issuer ? null : findPremium(purposes, priceYen),
   };
 }
 
@@ -168,7 +175,11 @@ export function opinionOf(rows: XbrlRow[]): string | null {
 }
 
 /** 公開買付報告書を読む */
-export function parseResult(rows: XbrlRow[]): TenderResult {
+export function parseResult(rows: XbrlRow[], issuer = false): TenderResult {
+  if (issuer) {
+    const m = new RegExp(`応募数\\s*\\(株\\)\\s*(${NUM})\\s*買付数\\s*\\(株\\)\\s*(${NUM})`).exec(textOf(rows, "NumberOfListedShareCertificatesEtcAcquiredByPurchaseEtcTextBlock") ?? "");
+    return { outcome: "completed", tenderedShares: toNum(m?.[1]), acquiredShares: toNum(m?.[2]), ownershipAfterPct: null };
+  }
   const s = pct(textOf(rows, "SuccessOrFailureOfTenderOfferTextBlock") ?? "");
   let outcome: TenderResult["outcome"] = "unknown";
   if (/全部の買付け等を行います|買付け等を行います/.test(s) && !/全部の買付け等を行いません。?\s*$/.test(s)) outcome = "succeeded";
@@ -184,9 +195,11 @@ export function parseResult(rows: XbrlRow[]): TenderResult {
 export interface TenderOffer {
   /** 最初の公開買付届出書の書類番号（なければ最初に見た書類） */
   id: string;
+  /** third-party = 他社の株の公開買付け、issuer = 自社株の公開買付け（自社株買い。買付者と対象者が同じ） */
+  kind: "third-party" | "issuer";
   offeror: { name: string; edinetCode: string };
   target: { name: string; nameEn: string | null; edinetCode: string; secCode: string | null };
-  status: "open" | "closed_awaiting_result" | "succeeded" | "failed" | "withdrawn" | "unknown";
+  status: "open" | "closed_awaiting_result" | "succeeded" | "failed" | "completed" | "withdrawn" | "unknown";
   purpose: string | null;
   mbo: boolean;
   period: { from: string | null; to: string | null; businessDays: number | null };
