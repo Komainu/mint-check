@@ -1,5 +1,5 @@
 # Cloudflare Workers 版の店（2026-11-26〜）。Vercel 版（app/）と同じコードを worker/index.ts から出す。
-# 秘密の値（CDP_API_KEY_ID・CDP_API_KEY_SECRET・BASE_RPC_URL・NOTION_TOKEN）はダッシュボードの
+# 秘密の値（CDP_API_KEY_ID・CDP_API_KEY_SECRET・BASE_RPC_URL・NOTION_TOKEN・GH_DISPATCH_TOKEN）はダッシュボードの
 # Settings → Variables and Secrets に「Secret」として入れる。ここには書かない。
 name = "mint-check"  # Cloudflare 側のプロジェクト名と合わせる（URL: mint-check.xakahiro.workers.dev）
 main = "worker/index.ts"

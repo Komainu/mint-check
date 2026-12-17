@@ -26,9 +26,10 @@ import { runStakeWatchSample } from "../lib/products/japan-large-holding-watch/p
 import { runTenderSample } from "../lib/products/japan-tender-offer-watch/product";
 import { runBuybackSample } from "../lib/products/japan-share-buyback-watch/product";
 import { runEventSample } from "../lib/products/japan-corporate-event-watch/product";
+import { dispatchDataWorkflows, shouldDispatch } from "../lib/shop/data-dispatch";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
 
-type Bindings = { HL_RADAR?: KvLike };
+type Bindings = { HL_RADAR?: KvLike; GH_DISPATCH_TOKEN?: string };
 
 /** Hyperliquid Funding Radar の記録の置き場所（KV）を、バインディングがあるときだけつなぐ */
 function bindRadarStore(env: Bindings | undefined) {
@@ -221,7 +222,21 @@ for (const p of PRODUCTS) mountProduct(p);
 app.notFound(c => c.json({ error: "Not found." }, 404));
 
 /** 定期実行（wrangler.toml の crons、5分ごと）: Hyperliquid の全市場を読み、新規上場の記録を進める */
-async function scheduled(_event: unknown, env: Bindings, ctx: ExecutionContext) {
+async function scheduled(event: { scheduledTime?: number } | undefined, env: Bindings, ctx: ExecutionContext) {
+  // 日本の商品のデータ更新を毎時起こす（GitHub の定時実行が間引かれるため。lib/shop/data-dispatch.ts）
+  const token = env?.GH_DISPATCH_TOKEN;
+  if (token && shouldDispatch(event?.scheduledTime)) {
+    ctx.waitUntil(
+      dispatchDataWorkflows(token)
+        .then(r => {
+          const bad = r.filter(x => !x.ok);
+          if (bad.length) console.error("[data-dispatch]", JSON.stringify(bad));
+          else console.log("[data-dispatch]", `ok ${r.length}`);
+        })
+        .catch(e => console.error("[data-dispatch]", String(e).replaceAll(token, "***"))),
+    );
+  }
+
   bindRadarStore(env);
   const store = getRadarStore();
   if (!store) {
