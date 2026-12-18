@@ -28,8 +28,25 @@ import { runBuybackSample } from "../lib/products/japan-share-buyback-watch/prod
 import { runEventSample } from "../lib/products/japan-corporate-event-watch/product";
 import { dispatchDataWorkflows, shouldDispatch } from "../lib/shop/data-dispatch";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
+import {
+  classifyVisit,
+  dailyTotals,
+  durableObjectStatsStore,
+  getVisitStatsStore,
+  lastDays,
+  setVisitStatsStore,
+  tokenMatches,
+  type DoNamespaceLike,
+} from "../lib/shop/visit-stats";
+import { runInBackground } from "../lib/shop/background";
+export { VisitStatsDO } from "./visit-stats-do";
 
-type Bindings = { HL_RADAR?: KvLike; GH_DISPATCH_TOKEN?: string };
+type Bindings = { HL_RADAR?: KvLike; GH_DISPATCH_TOKEN?: string; VISIT_STATS?: DoNamespaceLike; STATS_TOKEN?: string };
+
+/** 402 の回数の置き場所（Durable Object）を、バインディングがあるときだけつなぐ（CMD-36） */
+function bindVisitStats(env: Bindings | undefined) {
+  if (env?.VISIT_STATS && !getVisitStatsStore()) setVisitStatsStore(durableObjectStatsStore(env.VISIT_STATS));
+}
 
 /** Hyperliquid Funding Radar の記録の置き場所（KV）を、バインディングがあるときだけつなぐ */
 function bindRadarStore(env: Bindings | undefined) {
@@ -48,6 +65,7 @@ const app = new Hono<{ Bindings: Bindings }>();
 app.use("*", async (c, next) => {
   if (!process.env.PUBLIC_ORIGIN) process.env.PUBLIC_ORIGIN = new URL(c.req.url).origin;
   bindRadarStore(c.env);
+  bindVisitStats(c.env);
   let ctx: ExecutionContext | undefined;
   try {
     ctx = c.executionCtx;
@@ -186,6 +204,61 @@ app.get("/api/japan-corporate-event-watch/sample", async c => {
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 
+/**
+ * 402 を返したとき・支払いの見出し付きのときに、日付・商品・経路ごとの数を1つ足す（CMD-36）。
+ * 返事のあとで書く。失敗しても客への返事には影響しない。相手のアドレス・IP は保存しない。
+ */
+function countVisit(c: Context, slug: string, status: number) {
+  try {
+    const store = getVisitStatsStore();
+    if (!store) return;
+    const e = classifyVisit({
+      product: slug,
+      status,
+      userAgent: c.req.header("user-agent") ?? null,
+      clientHeader: c.req.header("x-shop-client") ?? null,
+      paymentHeader: c.req.header("payment-signature") ?? c.req.header("x-payment") ?? null,
+    });
+    if (e) runInBackground(() => store.record(e));
+  } catch (e) {
+    console.error("[visit-stats]", String(e));
+  }
+}
+
+/**
+ * 運営者用の読み取り窓口: 1日ごとの 402 の数（日本時間、既定は直近7日、最大62日）。
+ * 見出し authorization: Bearer <STATS_TOKEN> が合うときだけ答える。合わない・未設定なら 404（窓口があることも見せない）。
+ */
+app.get("/api/ops/visit-stats", async c => {
+  const auth = c.req.header("authorization") ?? "";
+  const given = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+  if (!tokenMatches(given, c.env?.STATS_TOKEN ?? process.env.STATS_TOKEN)) return c.json({ error: "Not found." }, 404);
+  const store = getVisitStatsStore();
+  if (!store) return c.json({ error: "VISIT_STATS binding is missing." }, 503, { "cache-control": "no-store" });
+  const n = Math.min(62, Math.max(1, Number.parseInt(c.req.query("days") ?? "7", 10) || 7));
+  const days = lastDays(n);
+  const rows = await store.read(days[0], days[days.length - 1]);
+  return c.json(
+    {
+      timezone: "Asia/Tokyo",
+      from: days[0],
+      to: days[days.length - 1],
+      columns: {
+        r402: "402 を返した回数（除外前）",
+        r402Human: "402 のうち名前のあるクローラー・監視・既知の巡回を除いたもの",
+        payHeader: "支払いの見出し付きの呼び出し（除外前）",
+        payHeaderHuman: "支払いの見出し付きのうちクローラー・巡回を除いたもの",
+        paidOk: "支払いの見出し付きで品物を渡せた回数",
+      },
+      totals: dailyTotals(rows, days),
+      rows,
+      note: "払ったウォレットの数は売上記録（Notion）の購入者から数える。ここには相手の識別情報はない。",
+    },
+    200,
+    { "cache-control": "no-store" },
+  );
+});
+
 /** 商品1つ分の有料窓口。料金所（x402）を通った呼び出しだけ product.run まで届く */
 function mountProduct(product: Product) {
   const path = productPath(product);
@@ -200,7 +273,9 @@ function mountProduct(product: Product) {
         return c.json({ error: (e as Error).message }, 500);
       }
     }
-    return gate(c, next);
+    const res = await gate(c, next);
+    countVisit(c, product.slug, (res instanceof Response ? res : c.res).status);
+    return res;
   });
   const handler = async (c: Context) => {
     const input = await readInput(c.req.raw, keys);

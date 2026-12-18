@@ -22,3 +22,15 @@ binding = "HL_RADAR"
 
 [triggers]
 crons = ["*/5 * * * *"]
+
+# 「店に来たが払わなかった」回数（2026-12-18〜、CMD-36）: 402 を返した回数などを日付・商品・経路ごとに数える置き場所。
+# SQLite の Durable Object（Workers の無料プランで使える。1日 10万リクエスト・10万行の書き込みまで無料）。
+# 公開（wrangler deploy）のときに下の migrations で自動で作られる。数だけを持ち、相手の識別情報は持たない。
+# 読み取り窓口 /api/ops/visit-stats の鍵 STATS_TOKEN は、ダッシュボードで「Secret」として入れる。
+[[durable_objects.bindings]]
+name = "VISIT_STATS"
+class_name = "VisitStatsDO"
+
+[[migrations]]
+tag = "v1-visit-stats"
+new_sqlite_classes = ["VisitStatsDO"]
