@@ -17,8 +17,10 @@ export interface Pair {
 export interface BuybackProgram {
   /** 決議した機関（取締役会か株主総会） */
   by: "board" | "shareholders";
-  /** 決議の日 */
+  /** 決議の日（複数あれば最初の日） */
   resolvedOn: string | null;
+  /** 枠を広げたなど、後から重ねて決議した日（「2026年8月4日および2026年11月5日」の2つめ以降） */
+  amendedOn?: string[];
   /** 取得期間 */
   period: { from: string | null; to: string | null };
   /** 届出の終わりの年が始まりより前だったので、翌年として読んだ */
@@ -168,9 +170,13 @@ export function parsePrograms(block: string | null, by: BuybackProgram["by"]): B
   for (let m; (m = re.exec(t)); ) starts.push(m.index);
   starts.forEach((s, i) => {
     // 決議の日は「取締役会(2026年10月28日)での決議状況」の形で、直前に書いてある
-    const head = t.slice(Math.max(0, s - 40), s);
+    const head = t.slice(Math.max(0, s - 80), s);
     const seg = t.slice(s, starts[i + 1] ?? t.length);
     const rd = new RegExp(`${DATE}[^年]{0,12}$`).exec(head);
+    // 「取締役会(2026年8月4日および2026年11月5日)での決議状況」のように日が並ぶときは、最初の日が決議の日、残りは後からの決議
+    const open = head.lastIndexOf("(");
+    const inParen = open >= 0 ? /^\(([^()]*)\)[^年()]{0,12}$/.exec(head.slice(open)) : null;
+    const dates = inParen ? [...inParen[1].matchAll(new RegExp(DATE, "g"))].map((m) => iso(m[1], m[2], m[3])) : [];
     const pm = new RegExp(`取得(?:期間|日)\\s*:?\\s*${DATE}(?:\\s*(?:から)?\\s*[~-]\\s*${DATE}(?:\\s*まで)?)?`).exec(seg);
     // 1日だけの期間（「取得期間 2026年12月1日」）は from = to
     const period = pm ? { from: iso(pm[1], pm[2], pm[3]), to: pm[4] ? iso(pm[4], pm[5], pm[6]) : iso(pm[1], pm[2], pm[3]) } : { from: null, to: null };
@@ -209,7 +215,7 @@ export function parsePrograms(block: string | null, by: BuybackProgram["by"]): B
     month ??= { shares: null, amountYen: null };
     // 注記の中の「…での決議状況」の欄、のような言及は決議ではない（期間・上限・累計のどれも読めない）
     if (!period.to && limit.shares == null && limit.amountYen == null && cumulative.shares == null) return;
-    out.push({ by, resolvedOn: rd ? iso(rd[1], rd[2], rd[3]) : null, period, ...(periodYearFixed ? { periodYearFixed } : {}), limit, month, cumulative });
+    out.push({ by, resolvedOn: dates.length > 1 ? dates[0] : rd ? iso(rd[1], rd[2], rd[3]) : null, ...(dates.length > 1 ? { amendedOn: dates.slice(1) } : {}), period, ...(periodYearFixed ? { periodYearFixed } : {}), limit, month, cumulative });
   });
   return out;
 }

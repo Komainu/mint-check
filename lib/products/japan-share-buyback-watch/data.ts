@@ -64,13 +64,14 @@ export function programStatus(p: { period: { from: string | null; to: string | n
 }
 
 /** 買い手に返す形の決議1つ分 */
-export function programView(p: Pick<BuybackProgram, "by" | "resolvedOn" | "period" | "periodYearFixed" | "limit" | "month" | "cumulative">, today: string) {
+export function programView(p: Pick<BuybackProgram, "by" | "resolvedOn" | "amendedOn" | "period" | "periodYearFixed" | "limit" | "month" | "cumulative">, today: string) {
   const status = programStatus(p, today);
   const daysLeft = p.period.to && status === "active" ? Math.round((Date.parse(p.period.to) - Date.parse(today)) / 86_400_000) : null;
   return {
     status,
     resolvedBy: p.by === "board" ? "board_of_directors" : "shareholders_meeting",
     resolvedOn: p.resolvedOn,
+    ...(p.amendedOn?.length ? { amendedOn: p.amendedOn } : {}),
     period: p.period,
     ...(p.periodYearFixed ? { periodNote: "The filing's end year was earlier than its start; read as the following year." } : {}),
     daysLeft,

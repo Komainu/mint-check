@@ -13,7 +13,7 @@ import { parseReport, type XbrlRow } from "../lib/products/japan-share-buyback-w
 import { indexRow, type BuybackIndex, type CompanyRecord } from "../lib/products/japan-share-buyback-watch/data";
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-export const PARSER = 2;
+export const PARSER = 3;
 export const SOURCE =
   "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";
 /** 初回に見る日数（月1回の報告が2回分入る）と、以後に見直す日数 */

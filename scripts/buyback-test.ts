@@ -40,6 +40,8 @@ async function main() {
   // トヨタ: 金額が1兆円を超える
   const toyota = parseReport(load("S100ZNA2"));
   expect("トヨタ: 上限 6.1億株・1.3兆円、累計 3,299億円", eq(toyota.programs[0].limit, { shares: 610000000, amountYen: 1300000000000 }) && toyota.programs[0].cumulative.amountYen === 329999973850 && toyota.programs[0].month.shares === 0);
+  expect("トヨタ: 決議の日が2つ並ぶときは最初の日（8/4）、後の決議は amendedOn（11/5）", toyota.programs[0].resolvedOn === "2026-08-04" && eq(toyota.programs[0].amendedOn, ["2026-11-05"]));
+  expect("JR東海: 決議の日が1つなら amendedOn は付かない", p.amendedOn === undefined);
 
   // TOKAI: 期間の終わりの年の書き誤り（始めより前）を翌年と読む
   const tokai = parseReport(load("S100ZFY6"));
