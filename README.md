@@ -144,6 +144,13 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.25.1（2026-12-18、未公開）店に来たが払わなかった回数を数える（CMD-36）
+
+- 有料窓口が 402 を返すたび、または支払いの見出し付きで呼ばれるたびに、日付（日本時間）・商品・経路（`mcp` / `direct`）ごとに数を足す。数えるのは「402（除外前）」「402（名前のあるクローラー・監視と既知の巡回を除く）」「支払いの見出し付き（除外前・除外後）」「品物を渡せた回数」。払ったウォレットの数は売上記録（Notion）の購入者から数える。相手のアドレス・IP・User-Agent は保存しない（`lib/shop/visit-stats.ts`）。
+- 置き場所は SQLite の Durable Object `VisitStatsDO`（`worker/visit-stats-do.ts`、バインディング `VISIT_STATS`、Workers の無料プランで使える）。公開のときに `wrangler.toml` の migrations で自動で作られる。書き込みは返事のあと（waitUntil）で、失敗しても客への返事には影響しない。Workers 版だけで、旧 Vercel 版は数えない。
+- 運営者用の読み取り窓口 `GET /api/ops/visit-stats?days=7`（最大62日）。見出し `authorization: Bearer <STATS_TOKEN>` が合うときだけ答え、合わない・未設定なら 404。記録のない日も 0 で並べる。`STATS_TOKEN` は Cloudflare の Secret に入れる。
+- 価格・402 の説明文・マニフェスト・受取先は変えていない。テスト `scripts/visit-stats-test.ts`（偽のファシリテーターで本物の料金所から 402 を出し、数が1増えることを確かめる）。
+
 ### v0.25.0（2026-12-16、未公開）10号商品 Japan Corporate Event Watch
 
 - 新商品 `GET /api/japan-corporate-event-watch`（$0.01）。日本の会社の臨時報告書（EDINET）から、重要な出来事を種類ごとに返す。減損・特別損益など著しい影響を与える事象（損益への影響の段落つき）、代表取締役の異動、主要株主・親会社・特定子会社の異動、子会社取得、事業譲渡、監査人の異動、特別支配株主の株式売渡請求、株式併合の総会、財務制限条項、株主総会の決議（議案ごとの可決・否決と賛成割合、株主提案）。既定は直近3日、`?code=`・`?q=`（社名）・`?type=`・`?days=`（31日まで）。無料の見本 `/api/japan-corporate-event-watch/sample`。事実と原文の要約だけで、良い悪いは言わない。出典 EDINET（PDL1.0）。
