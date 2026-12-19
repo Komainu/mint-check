@@ -144,7 +144,12 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
-### v0.26.0（2026-12-20、未公開）11号商品 Japan Company Financials
+### v0.27.0（2026-12-20、未公開）12号商品 Japan Equity Offering Watch
+
+- 新商品 `GET /api/japan-equity-offering-watch`（$0.01）。日本の上場会社の有価証券届出書と訂正届出書（EDINET）から、新株の発行・自己株式の処分・新株予約権（第三者割当・一般募集・無償割当）の方法、株数、新株予約権が全部行使されたときの株数（潜在株式）、1株の払込金額、払込総額・諸費用・差引手取、現物出資か、割当予定先（個人は "individual"）、手取金の使途（原文の頭）、届出書に書かれた希薄化率、大規模な第三者割当か。訂正は元の届出書にまとめる。既定は直近30日、`?code=`・`?q=`（社名）・`?method=`・`?minDilution=`（％以上）・`?compensation=exclude`（株式報酬を外す）・`?days=`（最大180）。無料の見本 `/api/japan-equity-offering-watch/sample`。良い悪いは言わない。出典 EDINET（PDL1.0）。
+- データは GitHub Actions（`.github/workflows/offer-data.yml`、1時間ごと、店の毎時起動の一覧にも追加）が EDINET API で作り、枝 `offer-data` の `offers.json` に置く（直近180日）。新規公開（7号）・組織再編成・少額募集・社債だけの届出書は対象外。12時間より古ければ 503（課金なし）。テスト `scripts/offer-test.ts`（実物の書類の見本 `scripts/fixtures/offer/`）。
+
+### v0.26.0（2026-12-20）11号商品 Japan Company Financials
 
 - 新商品 `GET /api/japan-company-financials`（$0.01）。日本の上場会社の有価証券報告書と半期報告書（EDINET）の「主要な経営指標等の推移」から、最大5期分の売上（売上収益・営業収益）、営業利益、経常利益、税引前利益（IFRS・米国基準）、純利益（親会社株主に帰属）、包括利益、純資産、総資産、自己資本比率、ROE、EPS、BPS、1株配当、配当性向、PER（期末）、営業・投資・財務キャッシュフロー、現金、従業員数と、直近の半期と前年同期。連結があれば連結、なければ単体。`?code=`（証券コードか EDINET コード）、`?q=`（社名→コードの一覧）。無料の見本 `/api/japan-company-financials/sample`。割安・割高は言わない。出典 EDINET（PDL1.0）。
 - データは GitHub Actions（`.github/workflows/fin-data.yml`、1時間ごと、店の毎時起動の一覧にも追加）が EDINET API で作り、枝 `fin-data` に置く。初回は約400日分の一覧を読み、書類は1回450通ずつ新しい順に読むので、全社（約4,000社）がそろうまで十数時間かかる。そろうまでは見つからない会社は 404（課金なし）。12時間より古ければ 503（課金なし）。テスト `scripts/fin-test.ts`（実物の書類の見本 `scripts/fixtures/fin/`）。

@@ -13,8 +13,9 @@ import { japanTenderOfferWatch } from "./japan-tender-offer-watch/product";
 import { japanShareBuybackWatch } from "./japan-share-buyback-watch/product";
 import { japanCorporateEventWatch } from "./japan-corporate-event-watch/product";
 import { japanCompanyFinancials } from "./japan-company-financials/product";
+import { japanEquityOfferingWatch } from "./japan-equity-offering-watch/product";
 
-export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch, japanCorporateEventWatch, japanCompanyFinancials];
+export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch, japanCorporateEventWatch, japanCompanyFinancials, japanEquityOfferingWatch];
 
 export function findProduct(slug: string): Product | undefined {
   return PRODUCTS.find(p => p.slug === slug);

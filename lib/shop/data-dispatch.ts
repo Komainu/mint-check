@@ -20,6 +20,7 @@ export const DATA_WORKFLOWS = [
   "buyback-data.yml", // 9号 Japan Share Buyback Watch
   "event-data.yml", // 10号 Japan Corporate Event Watch
   "fin-data.yml", // 11号 Japan Company Financials
+  "offer-data.yml", // 12号 Japan Equity Offering Watch
 ] as const;
 
 /** 5分ごとの定時のうち、毎時0〜4分の1回だけ起こす（scheduledTime がなければ起こさない） */

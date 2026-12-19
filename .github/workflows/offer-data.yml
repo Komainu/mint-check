@@ -1,0 +1,48 @@
+# 12号 Japan Equity Offering Watch のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）から
+# 上場会社の有価証券届出書（増資・自己株式の処分・新株予約権）と訂正を読み、枝 offer-data の offers.json に書く。
+# offers.json の seen は読んだ書類の記録（同じものを読み直さない）。店は offers.json を読むだけ。
+# 出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: offer data
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product12-japan-equity-offering-watch]
+    paths:
+      - "scripts/offer-sync.ts"
+      - "lib/products/japan-equity-offering-watch/parse.ts"
+      - ".github/workflows/offer-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: offer-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin offer-data; then git archive FETCH_HEAD | tar -x -C data || true; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/offer-sync.ts data/offers.json
+      - name: 枝 offer-data に書く
+        run: |
+          cd data
+          git init -q -b offer-data
+          git config user.name "offer-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "offer data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" offer-data
