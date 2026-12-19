@@ -4,6 +4,7 @@ const API = "https://api.edinet-fsa.go.jp/api/v2";
 const key = process.env.EDINET_API_KEY!;
 const out = process.argv[2] || "probe";
 mkdirSync(`${out}/zip`, { recursive: true });
+async function main() {
 const keep: any[] = [];
 for (let i = 0; i < 60; i++) {
   const day = new Date(Date.now() - i * 86_400_000).toISOString().slice(0, 10);
@@ -18,3 +19,5 @@ for (const d of picks) {
   if (r.ok) writeFileSync(`${out}/zip/${d.docID}.zip`, Buffer.from(await r.arrayBuffer()));
 }
 console.log(keep.length, picks.length);
+}
+main().catch(e => { console.error(e); process.exit(1); });
