@@ -148,7 +148,7 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 - 有料窓口が 402 を返すたび、または支払いの見出し付きで呼ばれるたびに、日付（日本時間）・商品・経路（`mcp` / `direct`）ごとに数を足す。数えるのは「402（除外前）」「402（名前のあるクローラー・監視と既知の巡回を除く）」「支払いの見出し付き（除外前・除外後）」「品物を渡せた回数」。払ったウォレットの数は売上記録（Notion）の購入者から数える。相手のアドレス・IP・User-Agent は保存しない（`lib/shop/visit-stats.ts`）。
 - 置き場所は SQLite の Durable Object `VisitStatsDO`（`worker/visit-stats-do.ts`、バインディング `VISIT_STATS`、Workers の無料プランで使える）。公開のときに `wrangler.toml` の migrations で自動で作られる。書き込みは返事のあと（waitUntil）で、失敗しても客への返事には影響しない。Workers 版だけで、旧 Vercel 版は数えない。
-- 運営者用の読み取り窓口 `GET /api/ops/visit-stats?days=7`（最大62日）。見出し `authorization: Bearer <STATS_TOKEN>` が合うときだけ答え、合わない・未設定なら 404。記録のない日も 0 で並べる。`STATS_TOKEN` は Cloudflare の Secret に入れる。
+- 運営者用の読み取り窓口 `GET /api/ops/visit-stats?days=7`（最大62日）。数だけで相手の識別情報は含まないので鍵なしで公開（2026-12-20 Tarou 決定、日曜の成績表の定期タスクが読めるように）。記録のない日も 0 で並べる。
 - 価格・402 の説明文・マニフェスト・受取先は変えていない。テスト `scripts/visit-stats-test.ts`（偽のファシリテーターで本物の料金所から 402 を出し、数が1増えることを確かめる）。
 
 ### 9号の直し（2026-12-19、版は据え置き）

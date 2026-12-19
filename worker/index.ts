@@ -227,12 +227,9 @@ function countVisit(c: Context, slug: string, status: number) {
 
 /**
  * 運営者用の読み取り窓口: 1日ごとの 402 の数（日本時間、既定は直近7日、最大62日）。
- * 見出し authorization: Bearer <STATS_TOKEN> が合うときだけ答える。合わない・未設定なら 404（窓口があることも見せない）。
+ * 数だけで相手の識別情報は含まないので、鍵なしで公開する（2026-12-20 Tarou 決定。日曜の成績表の定期タスクが秘密の値を持てずに読めるように）。
  */
 app.get("/api/ops/visit-stats", async c => {
-  const auth = c.req.header("authorization") ?? "";
-  const given = auth.startsWith("Bearer ") ? auth.slice(7) : null;
-  if (!tokenMatches(given, c.env?.STATS_TOKEN ?? process.env.STATS_TOKEN)) return c.json({ error: "Not found." }, 404);
   const store = getVisitStatsStore();
   if (!store) return c.json({ error: "VISIT_STATS binding is missing." }, 503, { "cache-control": "no-store" });
   const n = Math.min(62, Math.max(1, Number.parseInt(c.req.query("days") ?? "7", 10) || 7));

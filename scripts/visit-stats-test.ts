@@ -140,12 +140,10 @@ async function main() {
 
   const ops = (h?: Record<string, string>, env?: Record<string, unknown>) =>
     app.request(`${ORIGIN}/api/ops/visit-stats?days=3`, { headers: h }, env);
-  expect("鍵が未設定なら 404", (await ops({ authorization: "Bearer x" })).status === 404);
-  expect("鍵が違えば 404", (await ops({ authorization: "Bearer wrong" }, { STATS_TOKEN: "s3cret-token" })).status === 404);
-  expect("鍵なしは 404", (await ops(undefined, { STATS_TOKEN: "s3cret-token" })).status === 404);
-  const okRes = await ops({ authorization: "Bearer s3cret-token" }, { STATS_TOKEN: "s3cret-token" });
+  const okRes = await ops();
   const body = (await okRes.json()) as any;
-  expect("鍵が合えば 200 で3日分の合計", okRes.status === 200 && body.totals?.length === 3 && body.timezone === "Asia/Tokyo");
+  expect("鍵なしで 200、3日分の合計（数だけ）", okRes.status === 200 && body.totals?.length === 3 && body.timezone === "Asia/Tokyo");
+  expect("返事に相手の識別情報を含まない", !/user-agent|ip|payer|0x[0-9a-f]{40}/i.test(JSON.stringify(body.rows ?? [])));
   expect("読み取りは保存しない（no-store）", okRes.headers.get("cache-control") === "no-store");
   expect("鍵の照合", tokenMatches("abc", "abc") && !tokenMatches("abc", "abcd") && !tokenMatches("", "") && !tokenMatches("a", undefined));
 
