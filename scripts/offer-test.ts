@@ -21,6 +21,7 @@ async function main() {
   expect("総額＝諸費用＋手取で分ける", eq(parseProceeds("差引手取概算額(円)6,149,430,00024,300,0006,125,130,000 (注)1."), { gross: 6149430000, fees: 24300000, net: 6125130000 }));
   expect("「円」付きの並びも読む", eq(parseProceeds("払込金額の総額発行諸費用の概算額差引手取概算額2,394,797,468円180,765,761円2,214,031,707円 (注)"), { gross: 2394797468, fees: 180765761, net: 2214031707 }));
   expect("現物出資で「-1,000,000-」は諸費用だけ", eq(parseProceeds("差引手取概算額(円)-1,000,000- (注)1."), { gross: null, fees: 1000000, net: null }));
+  expect("1万円未満の払込総額は読み違いとして空にする", eq(parseProceeds("差引手取概算額(円)303 (注)"), { gross: null, fees: null, net: null }));
   expect("資本組入額は払込額の半分以上で分ける", eq(parseMethod("その他の者に対する割当2,262,000株900,276,000450,138,000一般募集---"), { method: "third_party_allotment", shares: 2262000, amount: 900276000 }));
   expect("分け方の全通りを出す", splits("1,0002,000", 2).length === 1);
 

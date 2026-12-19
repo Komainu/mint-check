@@ -81,6 +81,11 @@ export function splits(run: string, k: number): number[][] {
 
 /** 「新規発行による手取金の額」: 払込総額・諸費用・差引手取。どれかが「-」のこともある */
 export function parseProceeds(t: string): { gross: number | null; fees: number | null; net: number | null } {
+  const r = parseProceedsRaw(t);
+  // 1万円未満の払込総額は読み違い（注の番号などを拾った）とみなす
+  return r.gross != null && r.gross < 10_000 ? { gross: null, fees: null, net: null } : r;
+}
+function parseProceedsRaw(t: string): { gross: number | null; fees: number | null; net: number | null } {
   const empty = { gross: null, fees: null, net: null };
   const m = t.match(/差引手取概算額\s*(?:\(円\))?\s*(.*?)(?:\(注|$)/);
   if (!m) return empty;
@@ -166,6 +171,7 @@ export function parseAllottees(t: string): string[] {
       .replace(/本店$/, "")
       .replace(/\((?:[ァ-ヶー・\s]+|[^)]*商号変更[^)]*)\)/g, "") // 読み仮名・商号変更の注記
       .replace(/^[：:・、,\s]+/, "")
+      .replace(/^(?:無限責任組合員|業務執行組合員|運営者)\s*/, "")
       .trim();
     if ((name.match(/\)/g) ?? []).length > (name.match(/\(/g) ?? []).length) name = name.replace(/\)\s*$/, "").trim();
     if (!name || /^(及び|及|並びに|等)/.test(name) || name.length < 2) continue;
