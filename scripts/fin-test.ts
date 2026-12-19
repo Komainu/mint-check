@@ -35,6 +35,12 @@ async function main() {
   const h = parseFinancials(load("S100ZOBD"));
   expect("IFRS の半期: 売上収益・税引前利益・親会社の所有者に帰属する利益", h.accountingStandard === "IFRS" && h.interim?.current.revenue === 1534941000000 && h.interim.current.profitBeforeTax === 150761000000 && h.interim.current.netIncome === 96181000000);
   expect("前年同期と、前期の通期", h.interim?.priorYearSame.revenue === 1304898000000 && h.annual.length === 1 && h.annual[0].periodEnd === "2026-03-31" && h.annual[0].values.netIncome === -388975000000);
+  // 連結の売上が「－」で、単体の売上が会社独自の要素にある年（ストライク）
+  const st2 = parseFinancials(load("S100ZO9B"));
+  expect("連結が空の年は単体（会社独自の要素）の売上", st2.annual[0].values.revenue === 10727244000 && st2.annual[4].values.revenue === 27077100000);
+  // 銀行の半期: 売上の代わりに経常収益
+  const bank = parseFinancials(load("S100ZJOD"));
+  expect("銀行は経常収益を売上として読む", (bank.interim?.current.revenue ?? 0) > 0 && (bank.interim?.current.ordinaryIncome ?? 0) > 0 && bank.interim!.current.revenue !== bank.interim!.current.ordinaryIncome);
   expect("期末日の年をさかのぼる（うるう年の2月）", yearsBefore("2024-02-29", 1) === "2023-02-28" && yearsBefore("2026-09-30", 4) === "2022-09-30");
 
   // 書類の振り分けと記録

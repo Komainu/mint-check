@@ -2,7 +2,7 @@
  * 11号商品 Japan Company Financials の読み取り部分（外に接続しない純粋な関数）。
  * EDINET の有価証券報告書（と訂正）・半期報告書の XBRL→CSV の「主要な経営指標等の推移」から、
  * 最大5期分の売上・利益・純資産・総資産・自己資本比率・ROE・EPS・BPS・配当・キャッシュフロー・従業員数を取り出す。
- * 連結があれば連結、なければ単体。評価や割安・割高の判断はしない。
+ * 連結があれば連結、なければ単体。銀行・保険の「経常収益」は売上（revenue）として扱う。評価や割安・割高の判断はしない。
  */
 import type { XbrlRow } from "../japan-ipo-facts/parse";
 
@@ -10,7 +10,7 @@ export type { XbrlRow };
 
 /** 指標 → 要素名（接頭辞を除く）の候補。上から順に探す（日本基準・IFRS・米国基準・修正国際基準） */
 export const METRICS: Record<string, RegExp> = {
-  revenue: /^(NetSales|Revenue|Revenues|OperatingRevenue\d?|NetSalesAndOperatingRevenue\d?)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
+  revenue: /^(NetSales|Revenue|Revenues|OperatingRevenue\d?|NetSalesAndOperatingRevenue\d?|OrdinaryIncome)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
   operatingIncome: /^Operating(?:Income|Profit)Loss(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
   ordinaryIncome: /^OrdinaryIncomeLossSummaryOfBusinessResults$/,
   profitBeforeTax: /^(ProfitLossBeforeTax|IncomeLossBeforeIncomeTaxes)(IFRS|USGAAP|JMIS)SummaryOfBusinessResults$/,
@@ -72,7 +72,8 @@ export function yearsBefore(date: string, n: number): string {
 /** 指標の値を、文脈（期間）ごとに引く。連結（接尾辞なし）を優先し、なければ単体 */
 function pick(rows: XbrlRow[], metric: string, ctxBase: string, kind: "Duration" | "Instant"): { v: number | null; basis: "consolidated" | "non_consolidated" | null } {
   const re = METRICS[metric];
-  const cand = rows.filter(r => r.element.startsWith("jpcrp_cor:") && re.test(r.element.slice(10)));
+  // 会社独自の要素（jpcrp030000-asr_E12345-000:…）にしかない年もあるので、接頭辞は問わない
+  const cand = rows.filter(r => !r.element.startsWith("jpdei_cor:") && re.test(r.element.slice(r.element.indexOf(":") + 1)));
   for (const [suffix, basis] of [["", "consolidated"], ["_NonConsolidatedMember", "non_consolidated"]] as const) {
     for (const k of metric === "employees" || metric === "sharesIssued" || /Assets|equity|cash|bps|Ratio/i.test(metric) ? ["Instant", "Duration"] : [kind, kind === "Duration" ? "Instant" : "Duration"]) {
       const hit = cand.find(r => r.context === `${ctxBase}${k}${suffix}` && toNum(r.value) != null);
