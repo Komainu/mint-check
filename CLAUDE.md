@@ -4,13 +4,14 @@ Base で x402 の有料 API（オンチェーンの点検）を売る店のリ�
 
 ## 何があるか
 
-- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check・Japan IPO Facts・Japan Large Holding Watch・Japan Tender Offer Watch・Japan Share Buyback Watch・Japan Corporate Event Watch）。商品を足すときは `npm run new-product`
+- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check・Japan IPO Facts・Japan Large Holding Watch・Japan Tender Offer Watch・Japan Share Buyback Watch・Japan Corporate Event Watch・Japan Company Financials）。商品を足すときは `npm run new-product`
 - `lib/shop/` 料金所・売上記録（Notion へ自動で1行）・照会対象の記録・発見用ファイル（`/SKILL.md`・`/llms.txt`・`/openapi.json`・`/.well-known/x402`）
-- `worker/index.ts` 本番の入口（Cloudflare Workers、https://mint-check.xakahiro.workers.dev ）。Hyperliquid Funding Radar の新規上場の記録は KV（`HL_RADAR`）と5分ごとの定期実行（`scheduled`）で持つ。402 の回数（店に来たが払わなかった回数）は Durable Object（`VISIT_STATS`、`worker/visit-stats-do.ts`）に数だけ持ち、運営者用の `/api/ops/visit-stats`（`STATS_TOKEN`）で読む。`app/` は旧 Vercel 版で同じ `lib/` を使う
+- `worker/index.ts` 本番の入口（Cloudflare Workers、https://mint-check.xakahiro.workers.dev ）。Hyperliquid Funding Radar の新規上場の記録は KV（`HL_RADAR`）と5分ごとの定期実行（`scheduled`）で持つ。402 の回数（店に来たが払わなかった回数）は Durable Object（`VISIT_STATS`、`worker/visit-stats-do.ts`）に数だけ持ち、`/api/ops/visit-stats`（鍵なし、数だけ。2026-12-20 Tarou 決定）で読む。`app/` は旧 Vercel 版で同じ `lib/` を使う
 - Japan IPO Facts のデータは GitHub Actions（`.github/workflows/ipo-data.yml`、1時間ごと、Secrets の `EDINET_API_KEY`）が EDINET API から作り、枝 `ipo-data` の `ipo.json` に置く。店はそれを読むだけ（Workers の CPU 制限のため）。評価の印は付けない（投資助言にしない）
 - Japan Tender Offer Watch も同じ作り（`.github/workflows/tob-data.yml`、枝 `tob-data` の `tob.json`）。他社株の公開買付けと自社株の公開買付け（kind で区別、自社株は「自社>自社」の組）。無料の見本は `/api/japan-tender-offer-watch/sample`。「応募すべきか」は言わない
 - Japan Share Buyback Watch（自己株券買付状況報告書、毎月）も同じ作り（`.github/workflows/buyback-data.yml`、`scripts/buyback-sync.ts`）。枝 `buyback-data` に `state.json`（同期の記録）・`index.json`（一覧）・`c/<EDINETコード>.json`（会社ごと）を置く。表の数字が続けて書かれる（「2,319,0009,999,923,200」）ので、株数と金額は1株の値段がもっともらしい分け方で読む。読み方を変えたら `PARSER` を上げると全部読み直す。無料の見本は `/api/japan-share-buyback-watch/sample`。「買うべきか」は言わない
 - Japan Corporate Event Watch も同じ作り（`.github/workflows/event-data.yml`、枝 `event-data` の `events.json`、直近31日）。国内の会社の臨時報告書だけ。出来事の種類は報告内容の要素名で決める。良い悪いは言わない
+- Japan Company Financials も同じ作り（`.github/workflows/fin-data.yml`、`scripts/fin-sync.ts`）。上場会社の有価証券報告書・半期報告書の「主要な経営指標等の推移」から最大5期分。枝 `fin-data` に `state.json`・`index.json`（[EDINET, 証券コード, 社名, 英語名]）・`c/<EDINETコード>.json`。初回は約400日分の一覧を読み、1回450通ずつ新しい順に読む（全社そろうまで十数回）。割安・割高は言わない
 - Japan Large Holding Watch（大量保有報告書）のデータも同じ作り: GitHub Actions（`.github/workflows/stake-data.yml`、1時間ごと、同じ Secrets の `EDINET_API_KEY`）が `scripts/stake-sync.ts` で書類一覧と CSV を読み、枝 `stake-data` の `stake.json` に置く。店はそれを読むだけ。データは PDL1.0 で、出典と加工の表示を返事に入れる
 - `packages/x402-precheck/` 無料の部品（npm `x402-precheck`）
 - `packages/x402-precheck-mcp/` MCP サーバー（npm `@sankaku1128/x402-precheck-mcp`、公式 MCP Registry `io.github.Komainu/x402-precheck-mcp`）。名前は頭の `@sankaku1128/` まで必ず書く
