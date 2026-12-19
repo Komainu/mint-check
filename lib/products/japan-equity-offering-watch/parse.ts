@@ -58,10 +58,10 @@ export interface OfferingFiling extends Offering {
 
 function text(rows: XbrlRow[], local: string): string {
   const r = rows.filter(x => x.element.split(":").pop() === local).map(x => x.value);
-  return normalize(r.join(" ")).replace(/％/g, "%").replace(/[―－‐]/g, "-");
+  return normalize(r.join(" ")).replace(/％/g, "%").replace(/[―－‐─━—–]/g, "-");
 }
 function texts(rows: XbrlRow[], re: RegExp): string[] {
-  return rows.filter(x => re.test(x.element.split(":").pop() ?? "")).map(x => normalize(x.value).replace(/％/g, "%").replace(/[―－‐]/g, "-"));
+  return rows.filter(x => re.test(x.element.split(":").pop() ?? "")).map(x => normalize(x.value).replace(/％/g, "%").replace(/[―－‐─━—–]/g, "-"));
 }
 const num = (s: string) => Number(s.replace(/,/g, ""));
 const COMMA = /^\d{1,3}(,\d{3})*$/;
@@ -161,7 +161,13 @@ const CORP = /株式会社|有限会社|合同会社|合資会社|組合|ファ�
 export function parseAllottees(t: string): string[] {
   const out: string[] = [];
   for (const m of t.matchAll(/(名称|氏名)\s*(.{1,80}?)(?=\s*(?:本店の|主たる事務所|所在地|住所|国籍|代表者|業務執行組合員|\(2\)|\(2）|$))/g)) {
-    let name = m[2].replace(/\(2\).*$/, "").replace(/本店$/, "").trim();
+    let name = m[2]
+      .replace(/\(2\).*$/, "")
+      .replace(/本店$/, "")
+      .replace(/\((?:[ァ-ヶー・\s]+|[^)]*商号変更[^)]*)\)/g, "") // 読み仮名・商号変更の注記
+      .replace(/^[：:・、,\s]+/, "")
+      .trim();
+    if ((name.match(/\)/g) ?? []).length > (name.match(/\(/g) ?? []).length) name = name.replace(/\)\s*$/, "").trim();
     if (!name || /^(及び|及|並びに|等)/.test(name) || name.length < 2) continue;
     if (!CORP.test(name)) name = "individual";
     if (!out.includes(name)) out.push(name);

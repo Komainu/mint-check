@@ -52,6 +52,7 @@ async function main() {
   // 社債だけの届出書は対象にしない
   expect("社債だけの届出書は株の話がない", parse("S100ZG2J").instruments.length === 0);
   expect("割当先の名前から「本店」を外す", eq(parseAllottees("名称伊藤忠商事株式会社本店の所在地東京都"), ["伊藤忠商事株式会社"]));
+  expect("割当先の名前から読み仮名・商号変更の注記・はみ出た括弧を外す", eq(parseAllottees("名称EVO FUND(エボ ファンド)本店の所在地 名称株式会社A(2026年3月1日に株式会社Bから商号変更しております。)所在地 名称：Convano Inc.)所在地"), ["EVO FUND", "株式会社A", "Convano Inc."]));
   expect("希薄化率は名指しの文を先に見る", parseDilution(["議決権数は10%です。発行済株式総数を分母とする希薄化率は16.55%(議決権ベース)"]) === 16.55);
 
   // 対象の書類
