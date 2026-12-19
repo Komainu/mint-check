@@ -18,6 +18,7 @@ const picks = [
     ...keep.filter(d => d.docTypeCode === "030" && d.csvFlag === "1" && d.ordinanceCode === "010" && d.secCode && /参照方式|通常方式/.test(d.docDescription)).slice(0, 10),
     ...keep.filter(d => d.docTypeCode === "040" && d.csvFlag === "1" && d.ordinanceCode === "010" && d.secCode).slice(0, 8),
   ];
+  writeFileSync(`${out}/picks.json`, JSON.stringify(picks, null, 1));
 for (const d of picks) {
   const r = await fetch(`${API}/documents/${d.docID}?type=5&Subscription-Key=${key}`);
   if (r.ok) writeFileSync(`${out}/zip/${d.docID}.zip`, Buffer.from(await r.arrayBuffer()));
