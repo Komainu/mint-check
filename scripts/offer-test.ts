@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { rowsFromZip } from "./ipo-sync";
 import { apply, type OfferData } from "./offer-sync";
-import { isEquityOffering, parseAllottees, parseDilution, parseMethod, parseOffering, parseProceeds, splits, type Offering } from "../lib/products/japan-equity-offering-watch/parse";
+import { decodeEntities, isEquityOffering, parseAllottees, parseDilution, parseMethod, parseOffering, parseProceeds, parseWarrants, splits, type Offering } from "../lib/products/japan-equity-offering-watch/parse";
 import { japanEquityOfferingWatch, runOfferSample, runOfferWatch, setOfferLoader } from "../lib/products/japan-equity-offering-watch/product";
 
 let failed = 0;
@@ -50,10 +50,18 @@ async function main() {
   // 株主への新株予約権の無償割当（ライツ・オファリング）
   const erth = parse("S100ZMUB");
   expect("ERTH: 無償割当は rights_offering", erth.method === "rights_offering" && erth.potentialShares === 22424494);
+  // 新株と3回分の新株予約権の組み合わせ（「1個につき普通株式100株」の書き方、1株3円の有利発行）
+  const ort = parse("S100ZGUE");
+  expect("オルトプラス: 新株2,300万株・1株3円と新株予約権272.5万個（2億7,250万株）", ort.shares === 23000000 && ort.issuePriceYen === 3 && ort.warrants === 2725000 && ort.potentialShares === 272500000 && ort.instruments.includes("warrants"));
+  // 株式交付（買収の対価）は資金調達ではない
+  expect("株式交付の届出書は対象にしない", parse("S100YO8H").instruments.length === 0);
   // 社債だけの届出書は対象にしない
   expect("社債だけの届出書は株の話がない", parse("S100ZG2J").instruments.length === 0);
   expect("割当先の名前から「本店」を外す", eq(parseAllottees("名称伊藤忠商事株式会社本店の所在地東京都"), ["伊藤忠商事株式会社"]));
   expect("割当先の名前から読み仮名・商号変更の注記・はみ出た括弧を外す", eq(parseAllottees("名称EVO FUND(エボ ファンド)本店の所在地 名称株式会社A(2026年3月1日に株式会社Bから商号変更しております。)所在地 名称：Convano Inc.)所在地"), ["EVO FUND", "株式会社A", "Convano Inc."]));
+  expect("組合の代表者（個人）の名前は割当先に出さない", eq(parseAllottees("名称GAD有限責任事業組合所在地東京都 氏名代表組合員 立川 光昭住所 名称EVO FUND所在地"), ["GAD有限責任事業組合", "EVO FUND"]));
+  expect("割当先の名前から「以下、…」「コード：…」の注記と丸数字を外し、&amp; を戻す", eq(parseAllottees(decodeEntities("名称株式会社ティーネット(以下、「ティーネット社」といいます。)所在地 名称株式会社ビジネスブレイン太田昭和(コード：9658 東証プライム市場)所在地 名称日本アジア投資株式会社②所在地 名称合同会社M&amp;Pキャピタル所在地")), ["株式会社ティーネット", "株式会社ビジネスブレイン太田昭和", "日本アジア投資株式会社", "合同会社M&Pキャピタル"]));
+  expect("新株予約権の「1個につき普通株式100株」も読む", eq(parseWarrants(["発行数1,545,000個(新株予約権1個につき普通株式100株)発行価額の総額15,450円", "発行数380,000個(新株予約権1個につき普通株式100株)"]), { warrants: 1925000, potential: 192500000 }));
   expect("希薄化率は名指しの文を先に見る", parseDilution(["議決権数は10%です。発行済株式総数を分母とする希薄化率は16.55%(議決権ベース)"]) === 16.55);
 
   // 対象の書類

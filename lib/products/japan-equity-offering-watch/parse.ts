@@ -56,12 +56,24 @@ export interface OfferingFiling extends Offering {
   readFrom: string;
 }
 
+/** CSV の文に残る HTML の書き方（&amp; など）を元の文字に戻す */
+export function decodeEntities(s: string): string {
+  return s
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+const clean = (v: string) => normalize(decodeEntities(v)).replace(/％/g, "%").replace(/[―－‐─━—–]/g, "-");
 function text(rows: XbrlRow[], local: string): string {
-  const r = rows.filter(x => x.element.split(":").pop() === local).map(x => x.value);
-  return normalize(r.join(" ")).replace(/％/g, "%").replace(/[―－‐─━—–]/g, "-");
+  return clean(rows.filter(x => x.element.split(":").pop() === local).map(x => x.value).join(" "));
 }
 function texts(rows: XbrlRow[], re: RegExp): string[] {
-  return rows.filter(x => re.test(x.element.split(":").pop() ?? "")).map(x => normalize(x.value).replace(/％/g, "%").replace(/[―－‐─━—–]/g, "-"));
+  return rows.filter(x => re.test(x.element.split(":").pop() ?? "")).map(x => clean(x.value));
 }
 const num = (s: string) => Number(s.replace(/,/g, ""));
 const COMMA = /^\d{1,3}(,\d{3})*$/;
@@ -135,7 +147,8 @@ export function parseWarrants(blocks: string[]): { warrants: number; potential: 
   let warrants = 0;
   let potential = 0;
   for (const b of blocks) {
-    const m = b.match(/発行数\s*([\d,]+)\s*個\s*\(\s*(?:本)?新株予約権\s*1\s*個(?:につき|当たり|あたり)\s*([\d,]+)\s*株/);
+    // 「(新株予約権1個につき100株)」「(新株予約権1個につき普通株式100株)」
+    const m = b.match(/発行数\s*([\d,]+)\s*個\s*\(\s*(?:本)?(?:第\d+回)?新株予約権\s*1\s*個(?:につき|当たり|あたり)\s*(?:当社)?(?:普通株式|株式)?\s*([\d,]+)\s*株/);
     if (!m) continue;
     warrants += num(m[1]);
     potential += num(m[1]) * num(m[2]);
@@ -171,8 +184,12 @@ export function parseAllottees(t: string): string[] {
       .replace(/本店$/, "")
       .replace(/\((?:[ァ-ヶー・\s]+|[^)]*商号変更[^)]*)\)/g, "") // 読み仮名・商号変更の注記
       .replace(/^[：:・、,\s]+/, "")
+      .replace(/\((?:以下|コード)[^)]*\)/g, "") // 「(以下、「〇〇社」といいます。)」「(コード：9658 …)」
+      .replace(/[①-⑳]+$/, "")
       .replace(/^(?:無限責任組合員|業務執行組合員|運営者)\s*/, "")
       .trim();
+    // 「代表組合員 〇〇」「代表者 〇〇」は前の組合・会社の代表者（個人）で、別の割当先ではない
+    if (/^(?:代表組合員|代表者|代表取締役|職務執行者)/.test(name)) continue;
     if ((name.match(/\)/g) ?? []).length > (name.match(/\(/g) ?? []).length) name = name.replace(/\)\s*$/, "").trim();
     if (!name || /^(及び|及|並びに|等)/.test(name) || name.length < 2) continue;
     if (!CORP.test(name)) name = "individual";
@@ -181,6 +198,11 @@ export function parseAllottees(t: string): string[] {
   }
   return out;
 }
+
+const EMPTY: Offering = {
+  instruments: [], method: null, equityCompensation: false, shares: null, issuePriceYen: null, warrants: null, potentialShares: null,
+  grossProceedsYen: null, feesYen: null, netProceedsYen: null, inKind: false, dilutionPct: null, largeAllotment: false, allottees: [], useOfProceeds: null, secondaryOffering: false,
+};
 
 export function parseOffering(rows: XbrlRow[], description = ""): Offering {
   const newShares = text(rows, "NewIssuanceOfSharesTextBlock");
@@ -195,6 +217,8 @@ export function parseOffering(rows: XbrlRow[], description = ""): Offering {
   const all = [newShares, methodT, useT, proceedsT].join(" ");
 
   const instruments: Instrument[] = [];
+  // 株式交付（買収の対価として株を渡す）は資金調達ではないので対象にしない
+  if (/株式交付によ/.test(methodT)) return { ...EMPTY };
   const m = parseMethod(methodT);
   const treasury = /(本|当該)?自己株式(の)?処分/.test(all) && !/新株式の発行|新株の発行|第三者割当増資|による新株式/.test(newShares.slice(0, 400));
   if (m || newShares) instruments.push(treasury ? "treasury_shares" : "new_shares");
