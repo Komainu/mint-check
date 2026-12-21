@@ -28,6 +28,7 @@ import { runBuybackSample } from "../lib/products/japan-share-buyback-watch/prod
 import { runEventSample } from "../lib/products/japan-corporate-event-watch/product";
 import { runFinancialsSample } from "../lib/products/japan-company-financials/product";
 import { runOfferSample } from "../lib/products/japan-equity-offering-watch/product";
+import { runDossierSample } from "../lib/products/japan-company-dossier/product";
 import { dispatchDataWorkflows, shouldDispatch } from "../lib/shop/data-dispatch";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
 import {
@@ -267,6 +268,12 @@ app.get("/api/japan-company-financials/sample", async c => {
 // Japan Equity Offering Watch の無料の見本（直近30日の件数と希薄化の大きい3件）。料金所の外に置く。記録は枝 offer-data
 app.get("/api/japan-equity-offering-watch/sample", async c => {
   const { result } = await cached("japan-equity-offering-watch:sample", () => runOfferSample(`${publicOrigin()}/api/japan-equity-offering-watch`));
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
+// Japan Company Dossier の無料の見本（何社分あるかと、出来事の多い3社の件数）。料金所の外に置く。記録は枝 dossier-data
+app.get("/api/japan-company-dossier/sample", async c => {
+  const { result } = await cached("japan-company-dossier:sample", () => runDossierSample(`${publicOrigin()}/api/japan-company-dossier`));
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 

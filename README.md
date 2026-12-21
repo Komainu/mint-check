@@ -144,7 +144,12 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
-### v0.27.0（2026-12-20、未公開）12号商品 Japan Equity Offering Watch
+### v0.28.0（2026-12-22、未公開）13号商品 Japan Company Dossier
+
+- 新商品 `GET /api/japan-company-dossier`（$0.03）。日本の上場会社1社について、店の日本の商品7つの中身を1回で返す: 主要な経営指標（最大5期分と直近の半期、11号）、大量保有報告書（直近30日、5号）、自社株買いの決議と進み具合（9号）、公開買付け（8号）、増資・新株予約権・自己株式の処分と希薄化率（直近180日、12号）、臨時報告書（直近31日、10号）、新規上場の届出（7号）。該当のない区分は null、読めなかった区分は `unavailable` に理由。`?code=`（証券コードか EDINET コード）、`?q=`（社名→コードの一覧）。無料の見本 `/api/japan-company-dossier/sample`。良い悪いは言わない。出典 EDINET（PDL1.0）。
+- データは GitHub Actions（`.github/workflows/dossier-data.yml`、1時間ごと、店の毎時起動の一覧にも追加、EDINET の鍵は不要）が各商品のデータ用の枝を読み、各商品の本体をそのまま会社ごとに呼んでまとめ、枝 `dossier-data` に `index.json` と `c/<EDINETコード>.json` を置く。元データが半分以上の会社で読めない区分があれば書かずに止まる。12時間より古ければ 503（課金なし）。テスト `scripts/dossier-test.ts`（4社分の見本 `scripts/fixtures/dossier/`）。
+
+### v0.27.0（2026-12-21）12号商品 Japan Equity Offering Watch
 
 - 新商品 `GET /api/japan-equity-offering-watch`（$0.01）。日本の上場会社の有価証券届出書と訂正届出書（EDINET）から、新株の発行・自己株式の処分・新株予約権（第三者割当・一般募集・無償割当）の方法、株数、新株予約権が全部行使されたときの株数（潜在株式）、1株の払込金額、払込総額・諸費用・差引手取、現物出資か、割当予定先（個人は "individual"）、手取金の使途（原文の頭）、届出書に書かれた希薄化率、大規模な第三者割当か。訂正は元の届出書にまとめる。既定は直近30日、`?code=`・`?q=`（社名）・`?method=`・`?minDilution=`（％以上）・`?compensation=exclude`（株式報酬を外す）・`?days=`（最大180）。無料の見本 `/api/japan-equity-offering-watch/sample`。良い悪いは言わない。出典 EDINET（PDL1.0）。
 - データは GitHub Actions（`.github/workflows/offer-data.yml`、1時間ごと、店の毎時起動の一覧にも追加）が EDINET API で作り、枝 `offer-data` の `offers.json` に置く（直近180日）。新規公開（7号）・組織再編成・少額募集・社債だけの届出書は対象外。12時間より古ければ 503（課金なし）。テスト `scripts/offer-test.ts`（実物の書類の見本 `scripts/fixtures/offer/`）。

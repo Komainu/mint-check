@@ -1,0 +1,49 @@
+# 13号 Japan Company Dossier のデータ作り。1時間ごとに、店の日本の商品のデータ用の枝（fin・stake・buyback・tob・event・offer・ipo）を読み、
+# 各商品の本体を通して会社ごとにまとめ、枝 dossier-data の index.json と c/<EDINETコード>.json に書く。EDINET には繋がない（鍵は不要）。
+# 店は dossier-data を読むだけ。出典: EDINET（金融庁）、PDL1.0。
+name: dossier data
+on:
+  schedule:
+    - cron: "57 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product13-japan-company-dossier]
+    paths:
+      - "scripts/dossier-sync.ts"
+      - "lib/products/japan-company-dossier/build.ts"
+      - ".github/workflows/dossier-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: dossier-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 各商品のデータを取り出す
+        run: |
+          mkdir -p src
+          for b in fin-data stake-data buyback-data tob-data event-data offer-data ipo-data; do
+            mkdir -p "src/$b"
+            git fetch --depth=1 origin "$b"
+            git archive FETCH_HEAD | tar -x -C "src/$b"
+          done
+      - name: 会社ごとにまとめる
+        run: npx tsx scripts/dossier-sync.ts src out
+      - name: 枝 dossier-data に書く
+        run: |
+          cd out
+          git init -q -b dossier-data
+          git config user.name "dossier-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "dossier data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dossier-data
