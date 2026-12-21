@@ -14,7 +14,7 @@ import { codeList } from "./tob-sync";
 import { growthOf, parseFinancials, type CompanyFinancials, type XbrlRow } from "../lib/products/japan-company-financials/parse";
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-const PARSER = 2;
+const PARSER = 3;
 const FIRST_DAYS = 400;
 const RECHECK_DAYS = 5;
 const MAX_READ = 450;

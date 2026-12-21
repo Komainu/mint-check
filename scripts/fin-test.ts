@@ -41,6 +41,26 @@ async function main() {
   // 銀行の半期: 売上の代わりに経常収益
   const bank = parseFinancials(load("S100ZJOD"));
   expect("銀行は経常収益を売上として読む", (bank.interim?.current.revenue ?? 0) > 0 && (bank.interim?.current.ordinaryIncome ?? 0) > 0 && bank.interim!.current.revenue !== bank.interim!.current.ordinaryIncome);
+  // 2026-12-22 の直し（PARSER 3）: 原本（EDINET）と照らし合わせた値
+  const toyota = parseFinancials(load("S100Y8NY"));
+  const t = toyota.annual[4];
+  expect("トヨタ: 5期とも連結・IFRS", toyota.annual.length === 5 && toyota.annual.every(y => y.basis === "consolidated" && y.standard === "IFRS"));
+  expect("トヨタ: 営業収益（会社独自の要素）50兆6,849億円", t.values.revenue === 50684952000000 && toyota.annual[0].values.revenue === 31379507000000);
+  expect("トヨタ: 親会社所有者帰属持分比率 37.8%（1株当たりの持分を比率にしない）", t.values.equityRatio === 37.8 && toyota.annual.every(y => (y.values.equityRatio ?? 0) < 100));
+  expect("トヨタ: 1株当たり親会社所有者帰属持分 3,062.82円", t.values.bps === 3062.82);
+  expect("トヨタ: 純利益・総資産・持分は連結", t.values.netIncome === 3848098000000 && t.values.totalAssets === 105522331000000 && t.values.equity === 39918854000000);
+  expect("トヨタ: 経常利益は IFRS に無いので空（単体の値を入れない）", toyota.annual.every(y => y.values.ordinaryIncome === null));
+  expect("トヨタ: 従業員は5期とも連結（372,817→390,927）", toyota.annual[0].values.employees === 372817 && toyota.annual[3].values.employees === 383853 && t.values.employees === 390927);
+  expect("トヨタ: 1株配当は提出会社の値", t.values.dividendPerShare === 95);
+  expect("トヨタ: 売上の前期比も連結で 5.5%", growthOf(toyota.annual).revenuePct === 5.5);
+  const kddi = parseFinancials(load("S100YKG2")).annual[4];
+  expect("KDDI: 比率 26.6%・1株当たりの持分 1,333.5円・売上収益", kddi.values.equityRatio === 26.6 && kddi.values.bps === 1333.5 && kddi.values.revenue === 6071915000000);
+  const casy = parseFinancials(load("S100XMVS"));
+  expect("CaSy: 初めて連結した年だけ連結、前の年は単体だけ（混ぜない）", casy.annual[4].basis === "consolidated" && casy.annual[4].values.revenue === 1922120000 && casy.annual[3].basis === "non_consolidated" && casy.annual[3].values.revenue === 1761029000 && casy.annual[3].values.employees === 34);
+  expect("CaSy: 連結と単体をまたぐ前期比は出さない", growthOf(casy.annual).revenuePct === null);
+  const mg = parseFinancials(load("S100ZJMQ"));
+  expect("マテリアルグループ: IFRS に移った年は IFRS だけ、前は日本基準だけ", mg.annual[4].standard === "IFRS" && mg.annual[4].values.equityRatio === 30.6 && mg.annual[4].values.bps === 247.54 && mg.annual[4].values.ordinaryIncome === null && mg.annual[2].standard === "Japan GAAP" && mg.annual[2].values.equityRatio === 62.1);
+  expect("比率はどの会社も100%以下", [toyota, casy, mg, parseFinancials(load("S100YKG2"))].every(f => f.annual.every(y => (y.values.equityRatio ?? 0) <= 100)));
   expect("期末日の年をさかのぼる（うるう年の2月）", yearsBefore("2024-02-29", 1) === "2023-02-28" && yearsBefore("2026-09-30", 4) === "2022-09-30");
 
   // 書類の振り分けと記録

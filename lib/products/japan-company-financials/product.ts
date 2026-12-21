@@ -14,7 +14,7 @@ export const FIN_INDEX_URL = `${BASE}/index.json`;
 const STALE_MS = 12 * 3600_000;
 const NOT_CHARGED = "You were not charged.";
 const DISCLAIMER =
-  "Key figures as filed in annual securities reports (yuho) and semi-annual reports on EDINET; consolidated when available, otherwise non-consolidated. Ratios are as filed (percent). Not investment advice.";
+  "Key figures as filed in annual securities reports (yuho) and semi-annual reports on EDINET. Each period uses one basis (consolidated when filed, otherwise non-consolidated) and one accounting standard, shown as basis and standard; figures not filed on that basis are null. Dividend per share, payout ratio and shares issued are the parent company's figures. Ratios are percent as filed. Not investment advice.";
 const price = () => process.env.FINANCIALS_PRICE || "$0.01";
 
 /** 一覧の1行: [EDINETコード, 証券コード, 社名, 英語名] */

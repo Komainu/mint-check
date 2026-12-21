@@ -2,44 +2,71 @@
  * 11号商品 Japan Company Financials の読み取り部分（外に接続しない純粋な関数）。
  * EDINET の有価証券報告書（と訂正）・半期報告書の XBRL→CSV の「主要な経営指標等の推移」から、
  * 最大5期分の売上・利益・純資産・総資産・自己資本比率・ROE・EPS・BPS・配当・キャッシュフロー・従業員数を取り出す。
- * 連結があれば連結、なければ単体。銀行・保険の「経常収益」は売上（revenue）として扱う。評価や割安・割高の判断はしない。
+ * 期ごとに、連結の値があれば連結だけ、なければ単体だけ（指標ごとに混ぜない）。1株配当・配当性向・発行済株式数は提出会社の値。
+ * 銀行・保険の「経常収益」は売上（revenue）として扱う。評価や割安・割高の判断はしない。
  */
 import type { XbrlRow } from "../japan-ipo-facts/parse";
 
 export type { XbrlRow };
 
-/** 指標 → 要素名（接頭辞を除く）の候補。上から順に探す（日本基準・IFRS・米国基準・修正国際基準） */
-export const METRICS: Record<string, RegExp> = {
-  revenue: /^(NetSales|Revenue|Revenues|OperatingRevenue\d?|NetSalesAndOperatingRevenue\d?|OrdinaryIncome)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  operatingIncome: /^Operating(?:Income|Profit)Loss(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  ordinaryIncome: /^OrdinaryIncomeLossSummaryOfBusinessResults$/,
-  profitBeforeTax: /^(ProfitLossBeforeTax|IncomeLossBeforeIncomeTaxes)(IFRS|USGAAP|JMIS)SummaryOfBusinessResults$/,
-  netIncome: /^(ProfitLossAttributableToOwnersOfParent|NetIncomeLossAttributableToOwnersOfParent|NetIncomeLoss)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  comprehensiveIncome: /^(ComprehensiveIncome|ComprehensiveIncomeAttributableToOwnersOfParent)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  equity: /^(NetAssets|EquityAttributableToOwnersOfParent|TotalEquity)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  totalAssets: /^TotalAssets(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  equityRatio: /^(EquityToAssetRatio|RatioOfOwnersEquityToGrossAssets|EquityAttributableToOwnersOfParentToTotalAssetsRatio)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  roe: /^(RateOfReturnOnEquity|RateOfReturnOnEquityAttributableToOwnersOfParent)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  eps: /^BasicEarningsLossPerShare(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  bps: /^(NetAssetsPerShare|EquityAttributableToOwnersOfParentPerShare|EquityPerShareAttributableToOwnersOfParent)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  dividendPerShare: /^DividendPaidPerShareSummaryOfBusinessResults$/,
-  payoutRatio: /^PayoutRatioSummaryOfBusinessResults$/,
-  per: /^PriceEarningsRatio(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  operatingCashFlow: /^(NetCashProvidedByUsedInOperatingActivities|CashFlowsFromUsedInOperatingActivities)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  investingCashFlow: /^(NetCashProvidedByUsedInInvestingActivities|CashFlowsFromUsedInInvestingActivities)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  financingCashFlow: /^(NetCashProvidedByUsedInFinancingActivities|CashFlowsFromUsedInFinancingActivities)(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  cash: /^CashAndCashEquivalents(IFRS|USGAAP|JMIS)?SummaryOfBusinessResults$/,
-  employees: /^NumberOfEmployees$/,
-  sharesIssued: /^TotalNumberOfIssuedSharesSummaryOfBusinessResults$/,
+/** 要素名の後ろ: 会計基準（IFRS・米国基準・修正国際基準）と「主要な経営指標等の推移」の印。会社独自の要素は KeyFinancialData で終わることがある（トヨタ・ソニーなど） */
+const S = "(IFRS|USGAAP|JMIS)?(SummaryOfBusinessResults|KeyFinancialData)";
+const r = (names: string, suffix = S) => new RegExp(`^(${names})${suffix}$`);
+
+/**
+ * 指標 → 要素名（接頭辞を除く）の候補。上から順に探す（日本基準・IFRS・米国基準・修正国際基準）。
+ * 注意（2026-12-22 原本で確認）: EDINET の IFRS の「1株当たり親会社所有者帰属持分」の要素名は EquityToAssetRatioIFRS…（名前は比率に見える）。
+ *   IFRS の「親会社所有者帰属持分比率」は RatioOfOwnersEquityToGrossAssetsIFRS…。だから EquityToAssetRatio は基準の印なし（日本基準）だけを比率に使う。
+ */
+export const METRICS: Record<string, RegExp[]> = {
+  revenue: [
+    r("NetSales|Revenue\\d?|Revenues|OperatingRevenue\\d?|OperatingRevenues|NetSalesAndOperatingRevenue\\d?|TotalNetRevenues|NetRevenues|SalesAndFinancialServicesRevenue"),
+    // 銀行・保険の経常収益（日本基準の要素名は OrdinaryIncome…SummaryOfBusinessResults）
+    r("OrdinaryIncome"),
+  ],
+  operatingIncome: [r("Operating(?:Income|Profit)Loss")],
+  ordinaryIncome: [r("OrdinaryIncomeLoss", "SummaryOfBusinessResults")],
+  profitBeforeTax: [r("ProfitLossBeforeTax|IncomeLossBeforeIncomeTaxes", "(IFRS|USGAAP|JMIS)(SummaryOfBusinessResults|KeyFinancialData)")],
+  netIncome: [r("ProfitLossAttributableToOwnersOfParent|NetIncomeLossAttributableToOwnersOfParent"), r("NetIncomeLoss")],
+  comprehensiveIncome: [r("ComprehensiveIncomeAttributableToOwnersOfParent"), r("ComprehensiveIncome")],
+  equity: [r("NetAssets"), r("EquityAttributableToOwnersOfParent"), r("TotalEquity")],
+  totalAssets: [r("TotalAssets")],
+  equityRatio: [
+    r("EquityToAssetRatio", "(SummaryOfBusinessResults|KeyFinancialData)"),
+    r("RatioOfOwnersEquityToGrossAssets|EquityAttributableToOwnersOfParentToTotalAssetsRatio"),
+  ],
+  roe: [r("RateOfReturnOnEquityAttributableToOwnersOfParent"), r("RateOfReturnOnEquity")],
+  eps: [r("BasicEarningsLossPerShare")],
+  bps: [
+    r("NetAssetsPerShare|EquityAttributableToOwnersOfParentPerShare|EquityPerShareAttributableToOwnersOfParent"),
+    // IFRS などの1株当たり親会社所有者帰属持分（EDINET の要素名は EquityToAssetRatio＋基準の印）
+    r("EquityToAssetRatio", "(IFRS|USGAAP|JMIS)(SummaryOfBusinessResults|KeyFinancialData)"),
+  ],
+  dividendPerShare: [r("DividendPaidPerShare", "SummaryOfBusinessResults")],
+  payoutRatio: [r("PayoutRatio", "SummaryOfBusinessResults")],
+  per: [r("PriceEarningsRatio")],
+  operatingCashFlow: [r("NetCashProvidedByUsedInOperatingActivities|CashFlowsFromUsedInOperatingActivities")],
+  investingCashFlow: [r("NetCashProvidedByUsedInInvestingActivities|CashFlowsFromUsedInInvestingActivities")],
+  financingCashFlow: [r("NetCashProvidedByUsedInFinancingActivities|CashFlowsFromUsedInFinancingActivities")],
+  cash: [r("CashAndCashEquivalents")],
+  // 従業員の状況（jpcrp_cor:NumberOfEmployees、当期だけのことが多い）と、主要な経営指標の欄の従業員数（会社独自の要素のことがある）
+  employees: [/^NumberOfEmployees$/, r("NumberOfEmployees")],
+  sharesIssued: [r("TotalNumberOfIssuedShares", "SummaryOfBusinessResults")],
 };
+/** 提出会社（単体）の欄にしかない指標。連結の年でも単体の値を使う */
+export const PARENT_ONLY = new Set(["dividendPerShare", "payoutRatio", "sharesIssued"]);
+/** その年が連結かを決める指標（どれかに連結の値があれば、その年は連結だけを使う） */
+const CORE = ["revenue", "netIncome", "totalAssets", "equity", "operatingCashFlow", "eps"];
 /** 割合の指標（XBRL は 0.47 のような小数）→ % にする */
 const RATIOS = new Set(["equityRatio", "roe", "payoutRatio"]);
 
 export interface FiscalYear {
   /** 期末日（YYYY-MM-DD） */
   periodEnd: string;
-  /** "consolidated" か "non_consolidated"（指標ごとに混ざることがあるので、売上の基準を書く） */
+  /** "consolidated" か "non_consolidated"。その期の値はすべてこの基準（1株配当・配当性向・発行済株式数は提出会社の値） */
   basis: "consolidated" | "non_consolidated";
+  /** その期の数字の会計基準（"Japan GAAP"・"IFRS"・"US GAAP"・"JMIS"）。単体の期は "Japan GAAP" */
+  standard: string;
   values: Record<string, number | null>;
 }
 
@@ -69,35 +96,64 @@ export function yearsBefore(date: string, n: number): string {
   return `${y - n}-${String(m).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
 }
 
-/** 指標の値を、文脈（期間）ごとに引く。連結（接尾辞なし）を優先し、なければ単体 */
-function pick(rows: XbrlRow[], metric: string, ctxBase: string, kind: "Duration" | "Instant"): { v: number | null; basis: "consolidated" | "non_consolidated" | null } {
-  const re = METRICS[metric];
-  // 会社独自の要素（jpcrp030000-asr_E12345-000:…）にしかない年もあるので、接頭辞は問わない
-  const cand = rows.filter(r => !r.element.startsWith("jpdei_cor:") && re.test(r.element.slice(r.element.indexOf(":") + 1)));
-  for (const [suffix, basis] of [["", "consolidated"], ["_NonConsolidatedMember", "non_consolidated"]] as const) {
-    for (const k of metric === "employees" || metric === "sharesIssued" || /Assets|equity|cash|bps|Ratio/i.test(metric) ? ["Instant", "Duration"] : [kind, kind === "Duration" ? "Instant" : "Duration"]) {
-      const hit = cand.find(r => r.context === `${ctxBase}${k}${suffix}` && toNum(r.value) != null);
-      if (hit) {
-        let v = toNum(hit.value)!;
-        if (RATIOS.has(metric)) v = Math.round(v * 10000) / 100;
-        return { v, basis };
+type Basis = "consolidated" | "non_consolidated";
+
+/** 指標の値を、文脈（期間）と連結・単体を決めて引く。候補の要素名は上から順に。比率は元の値が -1〜1 のものだけ */
+type Gaap = "IFRS" | "USGAAP" | "JMIS" | null;
+const GAAP_RE = /(IFRS|USGAAP|JMIS)(SummaryOfBusinessResults|KeyFinancialData)$/;
+/** 基準の印のない要素でも使ってよい指標（従業員の状況・提出会社の欄） */
+const ANY_GAAP = new Set(["employees", ...PARENT_ONLY]);
+
+function pick(rows: XbrlRow[], metric: string, ctxBase: string, kind: "Duration" | "Instant", basis: Basis, gaap: Gaap = null): number | null {
+  const suffix = basis === "consolidated" ? "" : "_NonConsolidatedMember";
+  const kinds = metric === "employees" || metric === "sharesIssued" || /Assets|equity|cash|bps|Ratio/i.test(metric) ? ["Instant", "Duration"] : [kind, kind === "Duration" ? "Instant" : "Duration"];
+  for (const re of METRICS[metric]) {
+    // 会社独自の要素（jpcrp030000-asr_E12345-000:…）にしかない年もあるので、接頭辞は問わない
+    const cand = rows.filter(r => {
+      if (r.element.startsWith("jpdei_cor:")) return false;
+      const name = r.element.slice(r.element.indexOf(":") + 1);
+      if (!re.test(name)) return false;
+      // IFRS などに移った会社は、同じ年に日本基準の数字も並ぶことがある。その年の基準の要素だけを使う
+      if (gaap && !ANY_GAAP.has(metric)) return GAAP_RE.exec(name)?.[1] === gaap;
+      return true;
+    });
+    for (const k of kinds) {
+      for (const hit of cand.filter(r => r.context === `${ctxBase}${k}${suffix}`)) {
+        let v = toNum(hit.value);
+        if (v == null) continue;
+        if (RATIOS.has(metric)) {
+          // XBRL の比率は 0.378 のような小数。1株当たりの金額などが紛れたら使わない
+          if (metric === "equityRatio" ? v < -1 || v > 1 : Math.abs(v) > 100) continue;
+          v = Math.round(v * 10000) / 100;
+        }
+        return v;
       }
     }
   }
-  return { v: null, basis: null };
+  return null;
 }
 
-function valuesFor(rows: XbrlRow[], ctxBase: string): { values: Record<string, number | null>; basis: "consolidated" | "non_consolidated"; any: boolean } {
+/** 基準を決める指標（その期の損益・キャッシュフロー。移行日の貸借対照表だけの年は日本基準のまま） */
+const FLOW_CORE = ["revenue", "netIncome", "operatingCashFlow", "eps"];
+/** その期の基準: 損益などに IFRS・米国基準・修正国際基準の要素で値があればその基準、なければ日本基準（null） */
+function gaapFor(rows: XbrlRow[], ctxBase: string, basis: Basis): Gaap {
+  for (const g of ["IFRS", "USGAAP", "JMIS"] as const) if (FLOW_CORE.some(m => pick(rows, m, ctxBase, "Duration", basis, g) != null)) return g;
+  return null;
+}
+const GAAP_NAMES = { IFRS: "IFRS", USGAAP: "US GAAP", JMIS: "JMIS" } as const;
+
+/** その期の値。中心の指標に連結の値があれば連結だけ、なければ単体だけ（1株配当など提出会社の欄の指標は単体）。基準も1つにそろえる */
+function valuesFor(rows: XbrlRow[], ctxBase: string): { values: Record<string, number | null>; basis: Basis; standard: string; any: boolean } {
+  const basis: Basis = CORE.some(m => pick(rows, m, ctxBase, "Duration", "consolidated") != null) ? "consolidated" : "non_consolidated";
+  const gaap = basis === "consolidated" ? gaapFor(rows, ctxBase, basis) : null;
   const values: Record<string, number | null> = {};
-  let basis: "consolidated" | "non_consolidated" = "consolidated";
   let any = false;
   for (const m of Object.keys(METRICS)) {
-    const r = pick(rows, m, ctxBase, "Duration");
-    values[m] = r.v;
-    if (r.v != null) any = true;
-    if (m === "revenue" && r.basis) basis = r.basis;
+    const v = pick(rows, m, ctxBase, "Duration", PARENT_ONLY.has(m) ? "non_consolidated" : basis, PARENT_ONLY.has(m) ? null : gaap);
+    values[m] = v;
+    if (v != null && !PARENT_ONLY.has(m)) any = true;
   }
-  return { values, basis, any };
+  return { values, basis, standard: gaap ? GAAP_NAMES[gaap] : "Japan GAAP", any };
 }
 
 /** 有価証券報告書・半期報告書の CSV の行から、経営指標を取り出す */
@@ -111,14 +167,14 @@ export function parseFinancials(rows: XbrlRow[]): Financials {
     const prior = valuesFor(rows, "Prior1Interim");
     out.interim = { periodEnd: dei(rows, "CurrentPeriodEndDateDEI"), current: cur.values, priorYearSame: prior.values, basis: cur.basis };
     const py = valuesFor(rows, "Prior1Year");
-    if (py.any && fyEnd) out.annual.push({ periodEnd: yearsBefore(fyEnd, 1), basis: py.basis, values: py.values });
+    if (py.any && fyEnd) out.annual.push({ periodEnd: yearsBefore(fyEnd, 1), basis: py.basis, standard: py.standard, values: py.values });
     return out;
   }
   for (let n = 4; n >= 0; n--) {
     const base = n === 0 ? "CurrentYear" : `Prior${n}Year`;
     const v = valuesFor(rows, base);
     if (!v.any) continue;
-    out.annual.push({ periodEnd: fyEnd ? yearsBefore(fyEnd, n) : `FY-${n}`, basis: v.basis, values: v.values });
+    out.annual.push({ periodEnd: fyEnd ? yearsBefore(fyEnd, n) : `FY-${n}`, basis: v.basis, standard: v.standard, values: v.values });
   }
   return out;
 }
@@ -140,6 +196,8 @@ export interface CompanyFinancials {
 
 export function growthOf(annual: FiscalYear[]): CompanyFinancials["growth"] {
   const [a, b] = annual.slice(-2);
+  // 連結と単体、会計基準をまたぐ増減は出さない
+  if (a && b && (a.basis !== b.basis || a.standard !== b.standard)) return { revenuePct: null, netIncomePct: null };
   const g = (k: string) => {
     const x = a?.values[k];
     const y = b?.values[k];

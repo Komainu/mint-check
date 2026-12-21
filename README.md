@@ -144,13 +144,20 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.29.1（2026-12-22、未公開）11号・13号の財務の読み違いを直す
+
+- Japan Company Financials（11号）と Japan Company Dossier（13号）の `financials`: 期ごとに連結か単体かを1つに決め、指標ごとに混ぜないようにした（連結の年に連結の値が無い指標は空。1株配当・配当性向・発行済株式数だけは提出会社の値）。IFRS などに移った会社は、その年の基準の要素だけを使い、年ごとに `standard`（Japan GAAP・IFRS・US GAAP・JMIS）を返す。
+- IFRS の自己資本比率に「1株当たり親会社所有者帰属持分」が入っていた（EDINET の要素名 `EquityToAssetRatioIFRS…` は1株当たりの持分。比率は `RatioOfOwnersEquityToGrossAssetsIFRS…`）。比率は元の値が −1〜1 のものだけを使う。1株当たりの持分は bps に入れる。
+- 会社独自の要素（`…KeyFinancialData`、トヨタの営業収益・ソニーの売上高及び金融ビジネス収入など）と、主要な経営指標の欄の従業員数（会社独自の `NumberOfEmployeesIFRS…`）も読む。前期比は同じ基準・同じ会計基準の2期のときだけ。
+- 2026-12-22 に EDINET の原本（トヨタ・KDDI・丸紅・ソニー・CaSy・マテリアルグループ・ニシオ）と照らし合わせた。`PARSER` 3 で全部読み直す（1回450通、全社そろうまで十数時間。その間は読み直していない会社に前の値が残る）。
+
 ### v0.29.0（2026-12-22、未公開）14号商品 Japan Shareholder Map
 
 - 新商品 `GET /api/japan-shareholder-map`（$0.01）。日本の上場会社の最新の有価証券報告書（EDINET）から、大株主の上位10名（個人は "individual"）と持株比率、所有者別状況（金融機関・証券会社・その他の法人・外国・個人・政府の単元数の割合）、自己株式、政策保有株式（特定投資株式・みなし保有株式の銘柄名・株数・貸借対照表計上額・前期の株数と増減・相手が当社株を持つか・保有目的の頭）、持株会社なら投資株式が最も大きい子会社の分。さらに銘柄名を上場会社の名前と突き合わせ、その会社を政策保有している上場会社（heldBy）を返す。`?code=7203,8306` で1回に最大10社（照会した会社どうしの持ち合いは linksAmongRequested）。`?q=` は社名→コード。無料の見本 `/api/japan-shareholder-map/sample`。良い悪いは言わない。出典 EDINET（PDL1.0）。
 - 1回に複数社を受けるのは、12/19 の初の外部客が Base Token Check を約4秒で5銘柄まとめて照会した動きから。
 - データは GitHub Actions（`.github/workflows/holder-data.yml`、1時間ごと、店の毎時起動の一覧にも追加）が EDINET API で作り、枝 `holder-data` に置く。初回は約400日分の一覧を読み、1回1500通ずつ新しい順に読む（全社そろうまで3〜4回）。そろうまでは見つからない会社は 404（課金なし）、heldBy も読めた会社の分だけ。12時間より古ければ 503（課金なし）。テスト `scripts/holder-test.ts`（見本 `scripts/fixtures/holder/`）。
 
-### v0.28.0（2026-12-22、未公開）13号商品 Japan Company Dossier
+### v0.28.0（2026-12-22）13号商品 Japan Company Dossier
 
 - 新商品 `GET /api/japan-company-dossier`（$0.03）。日本の上場会社1社について、店の日本の商品7つの中身を1回で返す: 主要な経営指標（最大5期分と直近の半期、11号）、大量保有報告書（直近30日、5号）、自社株買いの決議と進み具合（9号）、公開買付け（8号）、増資・新株予約権・自己株式の処分と希薄化率（直近180日、12号）、臨時報告書（直近31日、10号）、新規上場の届出（7号）。該当のない区分は null、読めなかった区分は `unavailable` に理由。`?code=`（証券コードか EDINET コード）、`?q=`（社名→コードの一覧）。無料の見本 `/api/japan-company-dossier/sample`。良い悪いは言わない。出典 EDINET（PDL1.0）。
 - データは GitHub Actions（`.github/workflows/dossier-data.yml`、1時間ごと、店の毎時起動の一覧にも追加、EDINET の鍵は不要）が各商品のデータ用の枝を読み、各商品の本体をそのまま会社ごとに呼んでまとめ、枝 `dossier-data` に `index.json` と `c/<EDINETコード>.json` を置く。元データが半分以上の会社で読めない区分があれば書かずに止まる。12時間より古ければ 503（課金なし）。テスト `scripts/dossier-test.ts`（4社分の見本 `scripts/fixtures/dossier/`）。
