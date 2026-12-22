@@ -4,7 +4,7 @@
  * 大株主・所有者別状況・自己株式・政策保有株式を取り出す。さらに政策保有株式の銘柄名を上場会社の名前と突き合わせ、
  * 「どの会社がこの会社の株を政策保有しているか」（heldBy）を会社ごとに作る。
  * data/state.json（同期の記録。店は読まない）、data/index.json（[EDINET, 証券コード, 社名, 英語名]）、data/c/<EDINETコード>.json を書く。
- * 初回は約400日分の一覧を読み、書類は1回 MAX_READ 通ずつ新しい順に読む（全社そろうまで十回ほど）。
+ * 初回は約400日分の一覧を読み、書類は1回 MAX_READ 通ずつ新しい順に読む（全社そろうまで3〜4回）。
  * 出典: EDINET（金融庁）、PDL1.0。取得は API のみ（EDINET の規約でスクレイピングは禁止）。
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -19,7 +19,7 @@ const API = "https://api.edinet-fsa.go.jp/api/v2";
 const PARSER = 2;
 const FIRST_DAYS = 400;
 const RECHECK_DAYS = 5;
-const MAX_READ = 450;
+const MAX_READ = 1500;
 const MAX_ATTEMPTS = 3;
 export const SOURCE = "EDINET (Financial Services Agency of Japan), PDL1.0 https://www.digital.go.jp/resources/open_data/public_data_license_v1.0 — extracted and processed by AI Agent Shop";
 

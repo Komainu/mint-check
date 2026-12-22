@@ -148,7 +148,7 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 - 新商品 `GET /api/japan-shareholder-map`（$0.01）。日本の上場会社の最新の有価証券報告書（EDINET）から、大株主の上位10名（個人は "individual"）と持株比率、所有者別状況（金融機関・証券会社・その他の法人・外国・個人・政府の単元数の割合）、自己株式、政策保有株式（特定投資株式・みなし保有株式の銘柄名・株数・貸借対照表計上額・前期の株数と増減・相手が当社株を持つか・保有目的の頭）、持株会社なら投資株式が最も大きい子会社の分。さらに銘柄名を上場会社の名前と突き合わせ、その会社を政策保有している上場会社（heldBy）を返す。`?code=7203,8306` で1回に最大10社（照会した会社どうしの持ち合いは linksAmongRequested）。`?q=` は社名→コード。無料の見本 `/api/japan-shareholder-map/sample`。良い悪いは言わない。出典 EDINET（PDL1.0）。
 - 1回に複数社を受けるのは、12/19 の初の外部客が Base Token Check を約4秒で5銘柄まとめて照会した動きから。
-- データは GitHub Actions（`.github/workflows/holder-data.yml`、1時間ごと、店の毎時起動の一覧にも追加）が EDINET API で作り、枝 `holder-data` に置く。初回は約400日分の一覧を読み、1回450通ずつ新しい順に読む（全社そろうまで十回ほど）。そろうまでは見つからない会社は 404（課金なし）、heldBy も読めた会社の分だけ。12時間より古ければ 503（課金なし）。テスト `scripts/holder-test.ts`（見本 `scripts/fixtures/holder/`）。
+- データは GitHub Actions（`.github/workflows/holder-data.yml`、1時間ごと、店の毎時起動の一覧にも追加）が EDINET API で作り、枝 `holder-data` に置く。初回は約400日分の一覧を読み、1回1500通ずつ新しい順に読む（全社そろうまで3〜4回）。そろうまでは見つからない会社は 404（課金なし）、heldBy も読めた会社の分だけ。12時間より古ければ 503（課金なし）。テスト `scripts/holder-test.ts`（見本 `scripts/fixtures/holder/`）。
 
 ### v0.28.0（2026-12-22、未公開）13号商品 Japan Company Dossier
 
