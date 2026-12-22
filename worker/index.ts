@@ -29,6 +29,7 @@ import { runEventSample } from "../lib/products/japan-corporate-event-watch/prod
 import { runFinancialsSample } from "../lib/products/japan-company-financials/product";
 import { runOfferSample } from "../lib/products/japan-equity-offering-watch/product";
 import { runDossierSample } from "../lib/products/japan-company-dossier/product";
+import { runShareholderMapSample } from "../lib/products/japan-shareholder-map/product";
 import { dispatchDataWorkflows, shouldDispatch } from "../lib/shop/data-dispatch";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
 import {
@@ -274,6 +275,12 @@ app.get("/api/japan-equity-offering-watch/sample", async c => {
 // Japan Company Dossier の無料の見本（何社分あるかと、出来事の多い3社の件数）。料金所の外に置く。記録は枝 dossier-data
 app.get("/api/japan-company-dossier/sample", async c => {
   const { result } = await cached("japan-company-dossier:sample", () => runDossierSample(`${publicOrigin()}/api/japan-company-dossier`));
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
+// Japan Shareholder Map の無料の見本（何社分あるかと、1社の上位3株主と政策保有の数）。料金所の外に置く。記録は枝 holder-data
+app.get("/api/japan-shareholder-map/sample", async c => {
+  const { result } = await cached("japan-shareholder-map:sample", () => runShareholderMapSample(`${publicOrigin()}/api/japan-shareholder-map`));
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 

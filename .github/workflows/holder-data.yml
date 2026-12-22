@@ -1,0 +1,48 @@
+# 14号 Japan Shareholder Map のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）から
+# 上場会社の有価証券報告書を読み、大株主・政策保有株式と「誰に政策保有されているか」を枝 holder-data の index.json と c/<EDINETコード>.json に書く。
+# state.json は読んだ書類の記録（次の回で続きから読むため）。店は index.json と c/ を読むだけ。
+# 出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: holder data
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product14-japan-shareholder-map]
+    paths:
+      - "scripts/holder-sync.ts"
+      - "lib/products/japan-shareholder-map/parse.ts"
+      - ".github/workflows/holder-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: holder-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin holder-data; then git archive FETCH_HEAD | tar -x -C data || true; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/holder-sync.ts data
+      - name: 枝 holder-data に書く
+        run: |
+          cd data
+          git init -q -b holder-data
+          git config user.name "holder-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "holder data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" holder-data

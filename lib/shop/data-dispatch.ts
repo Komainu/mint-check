@@ -21,6 +21,7 @@ export const DATA_WORKFLOWS = [
   "event-data.yml", // 10号 Japan Corporate Event Watch
   "fin-data.yml", // 11号 Japan Company Financials
   "offer-data.yml", // 12号 Japan Equity Offering Watch
+  "holder-data.yml", // 14号 Japan Shareholder Map
   "dossier-data.yml", // 13号 Japan Company Dossier（上の各データを読んでまとめる。1つ前の回のデータを使う）
 ] as const;
 

@@ -1,0 +1,152 @@
+# S100ZOPE
+@@ jpdei_cor:NumberOfSubmissionDEI | FilingDateInstant | 1
+@@ jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults | Prior4YearInstant_NonConsolidatedMember | 28391000
+@@ jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults | Prior3YearInstant_NonConsolidatedMember | 28391000
+@@ jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults | Prior2YearInstant_NonConsolidatedMember | 28391000
+@@ jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults | Prior1YearInstant_NonConsolidatedMember | 28391000
+@@ jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults | CurrentYearInstant_NonConsolidatedMember | 28391000
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsNationalAndLocalGovernments | CurrentYearInstant_OrdinaryShareMember | －
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsFinancialInstitutions | CurrentYearInstant_OrdinaryShareMember | 45892
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsFinancialServiceProviders | CurrentYearInstant_OrdinaryShareMember | 4284
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsOtherCorporations | CurrentYearInstant_OrdinaryShareMember | 60080
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsForeignInvestorsOtherThanIndividuals | CurrentYearInstant_OrdinaryShareMember | 89919
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsForeignIndividualInvestors | CurrentYearInstant_OrdinaryShareMember | 5
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsIndividualsAndOthers | CurrentYearInstant_OrdinaryShareMember | 83407
+@@ jpcrp_cor:NumberOfSharesHeldNumberOfUnitsTotal | CurrentYearInstant_OrdinaryShareMember | 283587
+@@ jpcrp_cor:NumberOfSharesHeldSharesLessThanOneUnit | CurrentYearInstant_OrdinaryShareMember | 32764
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No1MajorShareholdersMember | 3060000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No1MajorShareholdersMember | 0.1120
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No2MajorShareholdersMember | 2807000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No2MajorShareholdersMember | 0.1027
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No3MajorShareholdersMember | 2518000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No3MajorShareholdersMember | 0.0921
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No4MajorShareholdersMember | 1311000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No4MajorShareholdersMember | 0.0480
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No5MajorShareholdersMember | 1200000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No5MajorShareholdersMember | 0.0439
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No6MajorShareholdersMember | 883000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No6MajorShareholdersMember | 0.0323
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No7MajorShareholdersMember | 879000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No7MajorShareholdersMember | 0.0322
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No8MajorShareholdersMember | 840000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No8MajorShareholdersMember | 0.0307
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No9MajorShareholdersMember | 787000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No9MajorShareholdersMember | 0.0288
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant_No10MajorShareholdersMember | 705000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant_No10MajorShareholdersMember | 0.0258
+@@ jpcrp_cor:NumberOfSharesHeld | CurrentYearInstant | 14993000
+@@ jpcrp_cor:ShareholdingRatio | CurrentYearInstant | 0.5487
+@@ jpcrp_cor:NumberOfSharesHeldInOwnNameTreasurySharesEtc | CurrentYearInstant_Row1Member | 1062800
+@@ jpcrp_cor:NumberOfSharesHeldInOthersNamesTreasurySharesEtc | CurrentYearInstant_Row1Member | －
+@@ jpcrp_cor:TotalNumberOfSharesHeldTreasurySharesEtc | CurrentYearInstant_Row1Member | 1062800
+@@ jpcrp_cor:ShareholdingRatioTreasurySharesEtc | CurrentYearInstant_Row1Member | 0.0374
+@@ jpcrp_cor:NumberOfSharesHeldInOwnNameTreasurySharesEtc | CurrentYearInstant | 1062800
+@@ jpcrp_cor:NumberOfSharesHeldInOthersNamesTreasurySharesEtc | CurrentYearInstant | －
+@@ jpcrp_cor:TotalNumberOfSharesHeldTreasurySharesEtc | CurrentYearInstant | 1062800
+@@ jpcrp_cor:ShareholdingRatioTreasurySharesEtc | CurrentYearInstant | 0.0374
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000NishioMasashiMember | 1311000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000TonomuraYoshihiroMember | 27000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000YotsumotoKazuoMember | 10000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000SeoShinichiMember | 0
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000NakakojiKumiyoMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000MitsuhashiSayuriMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000MoritaKoichiMember | 15000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000SakaguchiYukouMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant_jpcrp030000-asr_E04848-000MasudaYutakaMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditors | FilingDateInstant | 1366000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000NishioMasashiMember | 1311000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000KitayamaTakashiMember | 6000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000YotsumotoKazuoMember | 10000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000SeoShinichiMember | 0
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000NakakojiKumiyoMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000MitsuhashiSayuriMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000MoritaKoichiMember | 15000
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000SakaguchiYukouMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant_jpcrp030000-asr_E04848-000MasudaYutakaMember | －
+@@ jpcrp_cor:NumberOfSharesHeldOrdinarySharesInformationAboutDirectorsAndCorporateAuditorsProposal | FilingDateInstant | 1345000
+@@ jpcrp_cor:NumberOfIssuesSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant | 2
+@@ jpcrp_cor:CarryingAmountSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant | 41000000
+@@ jpcrp_cor:NumberOfIssuesSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant | 3
+@@ jpcrp_cor:CarryingAmountSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant | 2282000000
+@@ jpcrp_cor:NumberOfIssuesWhoseNumberOfSharesIncreasedSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:TotalAcquisitionCostForIncreasedSharesSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:NumberOfIssuesWhoseNumberOfSharesIncreasedSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:TotalAcquisitionCostForIncreasedSharesSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:NumberOfIssuesWhoseNumberOfSharesDecreasedSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:TotalSaleAmountForDecreasedSharesSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:NumberOfIssuesWhoseNumberOfSharesDecreasedSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:TotalSaleAmountForDecreasedSharesSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:NumberOfSharesHeldDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row1Member | 659400
+@@ jpcrp_cor:NumberOfSharesHeldDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | Prior1YearInstant_Row1Member | 659400
+@@ jpcrp_cor:BookValueDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row1Member | 1632000000
+@@ jpcrp_cor:BookValueDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | Prior1YearInstant_Row1Member | 1378000000
+@@ jpcrp_cor:NumberOfSharesHeldDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row2Member | 229400
+@@ jpcrp_cor:NumberOfSharesHeldDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | Prior1YearInstant_Row2Member | 229400
+@@ jpcrp_cor:BookValueDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row2Member | 634000000
+@@ jpcrp_cor:BookValueDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | Prior1YearInstant_Row2Member | 353000000
+@@ jpcrp_cor:NumberOfSharesHeldDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row3Member | 14400
+@@ jpcrp_cor:NumberOfSharesHeldDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | Prior1YearInstant_Row3Member | 432000
+@@ jpcrp_cor:BookValueDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row3Member | 15000000
+@@ jpcrp_cor:BookValueDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | Prior1YearInstant_Row3Member | 28000000
+@@ jpdei_cor:EDINETCodeDEI | FilingDateInstant | E04848
+@@ jpdei_cor:FundCodeDEI | FilingDateInstant | －
+@@ jpdei_cor:SecurityCodeDEI | FilingDateInstant | 96990
+@@ jpdei_cor:FilerNameInJapaneseDEI | FilingDateInstant | ニシオホールディングス株式会社
+@@ jpdei_cor:FilerNameInEnglishDEI | FilingDateInstant | NISHIO HOLDINGS CO., LTD.
+@@ jpdei_cor:FundNameInJapaneseDEI | FilingDateInstant | －
+@@ jpdei_cor:FundNameInEnglishDEI | FilingDateInstant | －
+@@ jpdei_cor:CabinetOfficeOrdinanceDEI | FilingDateInstant | 企業内容等の開示に関する内閣府令
+@@ jpdei_cor:DocumentTypeDEI | FilingDateInstant | 第三号様式
+@@ jpdei_cor:AccountingStandardsDEI | FilingDateInstant | Japan GAAP
+@@ jpdei_cor:WhetherConsolidatedFinancialStatementsArePreparedDEI | FilingDateInstant | true
+@@ jpdei_cor:IndustryCodeWhenConsolidatedFinancialStatementsArePreparedInAccordanceWithIndustrySpecificRegulationsDEI | FilingDateInstant | CTE
+@@ jpdei_cor:IndustryCodeWhenFinancialStatementsArePreparedInAccordanceWithIndustrySpecificRegulationsDEI | FilingDateInstant | CTE
+@@ jpdei_cor:CurrentFiscalYearStartDateDEI | FilingDateInstant | 2025-10-01
+@@ jpdei_cor:CurrentPeriodEndDateDEI | FilingDateInstant | 2026-09-30
+@@ jpdei_cor:TypeOfCurrentPeriodDEI | FilingDateInstant | FY
+@@ jpdei_cor:CurrentFiscalYearEndDateDEI | FilingDateInstant | 2026-09-30
+@@ jpdei_cor:PreviousFiscalYearStartDateDEI | FilingDateInstant | 2024-10-01
+@@ jpdei_cor:ComparativePeriodEndDateDEI | FilingDateInstant | 2025-09-30
+@@ jpdei_cor:PreviousFiscalYearEndDateDEI | FilingDateInstant | 2025-09-30
+@@ jpdei_cor:NextFiscalYearStartDateDEI | FilingDateInstant | －
+@@ jpdei_cor:EndDateOfQuarterlyOrSemiAnnualPeriodOfNextFiscalYearDEI | FilingDateInstant | －
+@@ jpdei_cor:AmendmentFlagDEI | FilingDateInstant | false
+@@ jpdei_cor:IdentificationOfDocumentSubjectToAmendmentDEI | FilingDateInstant | －
+@@ jpdei_cor:ReportAmendmentFlagDEI | FilingDateInstant | false
+@@ jpdei_cor:XBRLAmendmentFlagDEI | FilingDateInstant | false
+@@ jpcrp_cor:MajorShareholdersTextBlock | FilingDateInstant | （６）【大株主の状況】  2026年９月30日現在氏名又は名称住所所有株式数（千株）発行済株式（自己株式を除く。）の総数に対する所有株式数の割合（％）サンコー機販㈱大阪市中央区瓦町１丁目７－３　フジカワビル　4F3,06011.20日本マスタートラスト信託銀行㈱（信託口）東京都港区赤坂１丁目８番１号　赤坂インターシティAIR2,80710.27GOLDMAN SACHS INTERNATIONAL（常任代理人　ゴールドマン・サックス証券㈱）　　PLUMTREE COURT,25 SHOE LANE,LONDON EC4A 4AU,U.K.（東京都港区虎ノ門２丁目６番１号　虎ノ門ヒルズステーションタワー）2,5189.21西尾　公志大阪市天王寺区1,3114.80ニシオホールディングス社員持株会大阪市中央区東心斎橋１丁目11－171,2004.39ニシオホールディングス取引先持株会大阪市中央
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No1MajorShareholdersMember | サンコー機販㈱
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No1MajorShareholdersMember | 大阪市中央区瓦町１丁目７－３　フジカワビル　4F
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No2MajorShareholdersMember | 日本マスタートラスト信託銀行㈱（信託口）
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No2MajorShareholdersMember | 東京都港区赤坂１丁目８番１号　赤坂インターシティAIR
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No3MajorShareholdersMember | GOLDMAN SACHS INTERNATIONAL（常任代理人　ゴールドマン・サックス証券㈱）　　
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No3MajorShareholdersMember | PLUMTREE COURT,25 SHOE LANE,LONDON EC4A 4AU,U.K.（東京都港区虎ノ門２丁目６番１号　虎ノ門ヒルズステーションタワー）
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No4MajorShareholdersMember | 西尾　公志
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No4MajorShareholdersMember | 大阪市天王寺区
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No5MajorShareholdersMember | ニシオホールディングス社員持株会
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No5MajorShareholdersMember | 大阪市中央区東心斎橋１丁目11－17
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No6MajorShareholdersMember | ニシオホールディングス取引先持株会
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No6MajorShareholdersMember | 大阪市中央区東心斎橋１丁目11－17
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No7MajorShareholdersMember | ㈱日本カストディ銀行（信託口）
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No7MajorShareholdersMember | 東京都中央区晴海１丁目８－12
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No8MajorShareholdersMember | 一般財団法人レントオール奨学財団
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No8MajorShareholdersMember | 大阪市中央区東心斎橋１丁目11－17
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No9MajorShareholdersMember | STATE STREET BANK AND TRUST COMPANY 505223　（常任代理人　㈱みずほ銀行）
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No9MajorShareholdersMember | P.O.BOX 351 BOSTON MASSACHUSETTS 02101 U.S.A（東京都港区港南２丁目15－１　品川インターシティA棟）
+@@ jpcrp_cor:NameMajorShareholders | CurrentYearInstant_No10MajorShareholdersMember | 日浦　知子
+@@ jpcrp_cor:AddressMajorShareholders | CurrentYearInstant_No10MajorShareholdersMember | 大阪府箕面市
+@@ jpcrp_cor:TreasurySharesEtcTextBlock | FilingDateInstant | ②【自己株式等】    2026年９月30日現在所有者の氏名又は名称所有者の住所自己名義所有株式数（株）他人名義所有株式数（株）所有株式数の合計（株）発行済株式総数に対する所有株式数の割合（％）ニシオホールディングス㈱大阪市中央区東心斎橋１丁目11－171,062,800－1,062,8003.74計－1,062,800－1,062,8003.74
+@@ jpcrp_cor:NameOfShareholderTreasurySharesEtc | CurrentYearInstant_Row1Member | ニシオホールディングス㈱
+@@ jpcrp_cor:AddressOfShareholderTreasurySharesEtc | CurrentYearInstant_Row1Member | 大阪市中央区東心斎橋１丁目11－17
+@@ jpcrp_cor:ReasonForIncreaseInNumberOfSharesSharesNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:ReasonForIncreaseInNumberOfSharesSharesOtherThanThoseNotListedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearDuration | －
+@@ jpcrp_cor:NameOfSecuritiesDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row1Member | 太平電業㈱
+@@ jpcrp_cor:PurposeOfShareholdingOverviewOfBusinessAllianceQuantitativeEffectsOfShareholdingAndReasonForIncreaseInNumberOfSharesDetailsOfSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row1Member | （保有目的）営業上の取引関係維持の強化（定量的な保有効果）（注）
+@@ jpcrp_cor:WhetherIssuerOfAforementionedSharesHoldsReportingCompanysSharesDetailsOfSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row1Member | 有
+@@ jpcrp_cor:NameOfSecuritiesDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row2Member | インフロニア・ホールディングス㈱
+@@ jpcrp_cor:PurposeOfShareholdingOverviewOfBusinessAllianceQuantitativeEffectsOfShareholdingAndReasonForIncreaseInNumberOfSharesDetailsOfSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row2Member | （保有目的）営業上の取引関係維持の強化（定量的な保有効果）（注）
+@@ jpcrp_cor:WhetherIssuerOfAforementionedSharesHoldsReportingCompanysSharesDetailsOfSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row2Member | 無
+@@ jpcrp_cor:NameOfSecuritiesDetailsOfSpecifiedInvestmentEquitySecuritiesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row3Member | PicoCELA㈱
+@@ jpcrp_cor:PurposeOfShareholdingOverviewOfBusinessAllianceQuantitativeEffectsOfShareholdingAndReasonForIncreaseInNumberOfSharesDetailsOfSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row3Member | （保有目的）営業上の取引関係維持の強化（定量的な保有効果）（注）
+@@ jpcrp_cor:WhetherIssuerOfAforementionedSharesHoldsReportingCompanysSharesDetailsOfSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompany | CurrentYearInstant_Row3Member | 無
+@@ jpcrp_cor:FootnotesSpecifiedInvestmentSharesHeldForPurposesOtherThanPureInvestmentLargestHoldingCompanyTextBlock | CurrentYearInstant_Row1Member | （注） 特定投資株式における定量的な保有効果については営業上の機密に関係することもあり記載が困難でありますが、取締役会において保有に伴う便益・リスクを精査し、ROE向上に寄与するか等の観点で保有意義・合理性を検証しております。
