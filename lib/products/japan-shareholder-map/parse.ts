@@ -79,12 +79,14 @@ const empty = (v: string) => !v || /^[－\-―—*＊]$/.test(v.trim());
 const n = (v: string | undefined) => (v == null || empty(v) || !/\d/.test(v) ? null : Number(v.replace(/[,，\s]/g, "")));
 
 const CORP =
-  /株式会社|㈱|\(株\)|（株）|有限会社|合同会社|合資会社|相互会社|組合|ファンド|信託|銀行|証券|生命|保険|持株会|財団|社団|機構|学校法人|口\)|口）|口$|FUND|Fund|LIMITED|Limited|LTD|Ltd|LLC|L\.L\.C|L\.P|LP\b|PLC|INC|Inc|CORPORATION|Corporation|CORP|Corp|CO\.|Co\.|COMPANY|BANK|Bank|TRUST|Trust|NOMINEE|CLIENT|ACCOUNT|SECURITIES|PARTNERS|Partners|CAPITAL|Capital|HOLDINGS|Holdings|MANAGEMENT|Management|GOVERNMENT|INTERNATIONAL|International|S\.A\.|N\.A\.|AG\b|GmbH|PTE|Pte|B\.V|N\.V|MELLON|STATE STREET|JPMORGAN|JP MORGAN|GOLDMAN|MORGAN STANLEY|BNP|HSBC|UBS|CITI|SSBTC|BBH|DFA|VANGUARD|BLACKROCK|NORWAY|KOREA|SAUDI|SINGAPORE|自治体|県|市$|政府|大学|協会|労働|共済|互助|事業団|基金|農業|漁業|日本郵政|社員|従業員|役員/;
+  /株式会社|㈱|\(株\)|（株）|有限会社|合同会社|合資会社|相互会社|組合|ファンド|信託|銀行|証券|生命|保険|持株会|財団|社団|機構|学校法人|口\)|口）|口$|FUND|Fund|LIMITED|Limited|LTD|Ltd|LLC|L\.L\.C|L\.P|LP\b|PLC|INC|Inc|CORPORATION|Corporation|CORP|Corp|CO\.|Co\.|COMPANY|BANK|Bank|TRUST|Trust|NOMINEE|CLIENT|ACCOUNT|SECURITIES|PARTNERS|Partners|CAPITAL|Capital|HOLDINGS|Holdings|MANAGEMENT|Management|GOVERNMENT|INTERNATIONAL|International|S\.A\.|N\.A\.|AG\b|GmbH|PTE|Pte|B\.V|N\.V|MELLON|STATE STREET|JPMORGAN|JP MORGAN|GOLDMAN|MORGAN STANLEY|BNP|HSBC|UBS|CITI|SSBTC|BBH|DFA|VANGUARD|BLACKROCK|NORWAY|KOREA|SAUDI|SINGAPORE|自治体|政府|大学|協会|労働|共済|互助|事業団|基金|農業|漁業|日本郵政|社員|従業員|役員/;
 
 /** 大株主の名前。個人は "individual"。常任代理人の注記は外す */
 export function shareholderName(raw: string): string {
   // 常任代理人（銀行・証券会社）の注記を先に外してから、法人か個人かを見る
   const s = raw.normalize("NFKC").replace(/\s+/g, " ").replace(/\s*\(常任代理人[^)]*\)?\s*$/, "").trim();
+  // 個人の名前を冠した信託口（「山田太郎 信託口」）も個人として扱う
+  if (/^[一-龥ぁ-んァ-ヶー々]{2,8}\s*\(?信託口\)?$/.test(s)) return "individual";
   return CORP.test(s) ? s : "individual";
 }
 

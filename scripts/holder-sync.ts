@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { rowsFromZip } from "./ipo-sync";
 import { codeList } from "./tob-sync";
-import { nameKey, parseShareholderMap, type CompanyHolders, type HeldBy, type ShareholderMap, type XbrlRow } from "../lib/products/japan-shareholder-map/parse";
+import { nameKey, parseShareholderMap, shareholderName, type CompanyHolders, type HeldBy, type ShareholderMap, type XbrlRow } from "../lib/products/japan-shareholder-map/parse";
 
 export type { CompanyHolders, HeldBy };
 
@@ -187,6 +187,8 @@ async function main() {
     console.log("code list failed", (e as Error).message);
   }
   for (const c of Object.values(state.companies)) if (!names.has(c.edinetCode)) names.set(c.edinetCode, c.name);
+  // 名前の判定を直したときに、読み直さずに記録済みの大株主にも当てる（個人の判定は戻らない）
+  for (const c of Object.values(state.companies)) for (const s of c.majorShareholders) if (s.name !== "individual") s.name = shareholderName(s.name);
   buildHeldBy(state, names);
 
   state.generatedAt = new Date().toISOString();
