@@ -83,9 +83,9 @@ const CORP =
 
 /** 大株主の名前。個人は "individual"。常任代理人の注記は外す */
 export function shareholderName(raw: string): string {
-  const s = raw.normalize("NFKC").replace(/\s+/g, " ").trim();
-  if (!CORP.test(s)) return "individual";
-  return s.replace(/\s*\(常任代理人[^)]*\)?\s*$/, "").trim();
+  // 常任代理人（銀行・証券会社）の注記を先に外してから、法人か個人かを見る
+  const s = raw.normalize("NFKC").replace(/\s+/g, " ").replace(/\s*\(常任代理人[^)]*\)?\s*$/, "").trim();
+  return CORP.test(s) ? s : "individual";
 }
 
 function holdings(rows: XbrlRow[], who: "ReportingCompany" | "LargestHoldingCompany", type: "specified" | "deemed"): CrossHolding[] {

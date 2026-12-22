@@ -42,7 +42,7 @@ async function main() {
   expect("ニシオ: 4位の個人は individual、社員持株会は名前を出す", nishio.majorShareholders[3].name === "individual" && nishio.majorShareholders[4].name.includes("持株会"));
   const rakuten = parseShareholderMap(rows("S100XTNW"));
   expect("楽天: 同順位で11名、3位の個人は individual", rakuten.majorShareholders.length === 11 && rakuten.majorShareholders[2].name === "individual");
-  expect("名前の判定: 信託口・外国の銀行・政府は法人、漢字の氏名は individual", shareholderName("日本マスタートラスト信託銀行株式会社(信託口)") !== "individual" && shareholderName("GOVERNMENT OF NORWAY(常任代理人 シティバンク)") === "GOVERNMENT OF NORWAY" && shareholderName("西尾　公志") === "individual");
+  expect("名前の判定: 信託口・外国の銀行・政府は法人、漢字の氏名は individual", shareholderName("日本マスタートラスト信託銀行株式会社(信託口)") !== "individual" && shareholderName("GOVERNMENT OF NORWAY(常任代理人 シティバンク)") === "GOVERNMENT OF NORWAY" && shareholderName("西尾　公志") === "individual" && shareholderName("重田 光時(常任代理人 株式会社三菱UFJ銀行)") === "individual");
   expect("銘柄名と社名の突き合わせ（㈱・株式会社・全角）", nameKey("トヨタ自動車㈱") === nameKey("トヨタ自動車株式会社") && nameKey("ＫＤＤＩ㈱") === nameKey("KDDI株式会社"));
 
   // 同期の記録と「誰に持たれているか」

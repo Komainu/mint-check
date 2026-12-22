@@ -16,7 +16,7 @@ import { nameKey, parseShareholderMap, type CompanyHolders, type HeldBy, type Sh
 export type { CompanyHolders, HeldBy };
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-const PARSER = 1;
+const PARSER = 2;
 const FIRST_DAYS = 400;
 const RECHECK_DAYS = 5;
 const MAX_READ = 450;
