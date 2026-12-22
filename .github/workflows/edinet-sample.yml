@@ -10,14 +10,14 @@ jobs:
   sample:
     runs-on: ubuntu-latest
     steps:
-      - name: 直近60日の公開買付関係の書類を探し、CSV を取って中身をログに出す
+      - name: 有報3通の大株主・政策保有株式の要素、CSV を取って中身をログに出す
         env:
           KEY: ${{ secrets.EDINET_API_KEY }}
         run: |
           python3 - <<'PY'
           import os, urllib.request, zipfile, io, csv
           key = os.environ["KEY"]
-          for doc in ("S100ZO9B", "S100ZJOD", "S100ZIT3"):
+          for doc in ("S100ZOPE", "S100ZO9B", "S100ZOCC"):
               data = urllib.request.urlopen(f"https://api.edinet-fsa.go.jp/api/v2/documents/{doc}?type=5&Subscription-Key={key}", timeout=90).read()
               zf = zipfile.ZipFile(io.BytesIO(data))
               print("@@@BEGIN", doc)
@@ -25,7 +25,7 @@ jobs:
                   if not (name.endswith(".csv") and "jpcrp" in name): continue
                   for row in list(csv.reader(io.StringIO(zf.read(name).decode("utf-16")), delimiter="\t"))[1:]:
                       if len(row) < 9: continue
-                      if "SummaryOfBusinessResults" in row[0] or row[0].startswith("jpdei") or "NumberOfEmployees" in row[0]:
-                          print("@@", row[0], "|", row[2], "|", row[8][:120].replace("\n"," "))
+                      if any(k in row[0] for k in ("MajorShareholder","SpecifiedInvestment","InvestmentStock","ShareholdingRatio","NumberOfSharesHeld","NameOfIssuer","PurposeOfHolding","BookValue","ShareholdingsOf","StrategicShareholding")):
+                          print("@@", row[0], "|", row[2], "|", row[8][:160].replace("\n"," "))
               print("@@@END", doc)
           PY
