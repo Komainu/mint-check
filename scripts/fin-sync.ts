@@ -15,6 +15,8 @@ import { growthOf, parseFinancials, type CompanyFinancials, type XbrlRow } from 
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
 const PARSER = 3;
+/** 全部は読み直さず、一部の書類だけ読み直す直し。名前を足すと次の回で一度だけ動く */
+const FIXES = ["interim-only-annual"] as const;
 const FIRST_DAYS = 400;
 const RECHECK_DAYS = 5;
 const MAX_READ = 450;
@@ -37,6 +39,8 @@ type DocMeta = {
 export interface FinState {
   version: 1;
   parser: number;
+  /** 読み方を変えずに一部の書類だけ読み直した印（FIXES の名前） */
+  fixes?: string[];
   generatedAt: string;
   docs: Record<string, { edinetCode: string; kind: "annual" | "interim"; docType: string; submittedAt: string; status: "pending" | "ok" | "failed"; attempts: number }>;
   companies: Record<string, CompanyFinancials>;
@@ -88,10 +92,30 @@ export function storeDoc(state: FinState, docId: string, rows: XbrlRow[]) {
     c.growth = growthOf(f.annual);
   } else if (f.interim) {
     c.interim = { ...f.interim, docId, submittedAt: d.submittedAt };
-    // 通期がまだ読めていない会社は、半期報告書に載っている前期の通期を入れておく
-    if (!c.annual.length) c.annual = f.annual;
+    // 有報がまだ読めていない会社は、半期報告書に載っている前期の通期を入れておく（前の読み方の値が残らないよう毎回入れ替える）
+    if (!c.annualSource) {
+      c.annual = f.annual;
+      c.growth = growthOf(f.annual);
+    }
   }
   c.updatedAt = new Date().toISOString();
+}
+
+/** まだ当てていない直しを当てる。interim-only-annual: 有報のない会社の半期報告書だけを読み直す */
+export function applyFixes(state: FinState, fresh: boolean): number {
+  let n = 0;
+  for (const fx of FIXES) {
+    if (state.fixes?.includes(fx)) continue;
+    if (!fresh && fx === "interim-only-annual")
+      for (const d of Object.values(state.docs))
+        if (d.kind === "interim" && !state.companies[d.edinetCode]?.annualSource) {
+          d.status = "pending";
+          d.attempts = 0;
+          n++;
+        }
+    state.fixes = [...(state.fixes ?? []), fx];
+  }
+  return n;
 }
 
 export function toRead(state: FinState, max = MAX_READ): string[] {
@@ -119,6 +143,8 @@ async function main() {
   const state: FinState = fresh ? { version: 1, parser: PARSER, generatedAt: "", docs: {}, companies: {} } : prev;
   if (prev && fresh) for (const [id, d] of Object.entries(prev.docs)) state.docs[id] = { ...d, status: "pending", attempts: 0 };
   if (prev && fresh) state.companies = prev.companies;
+  const refixed = applyFixes(state, fresh);
+  if (refixed) console.log(`re-read ${refixed} interim docs of companies without an annual report`);
 
   let listed = 0;
   let listFailed = 0;

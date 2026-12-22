@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { growthOf, parseFinancials, yearsBefore, type CompanyFinancials, type XbrlRow } from "../lib/products/japan-company-financials/parse";
 import { japanCompanyFinancials, runFinancials, runFinancialsSample, setFinLoader } from "../lib/products/japan-company-financials/product";
-import { addDoc, buildIndex, kindOf, storeDoc, toRead, type FinState } from "./fin-sync";
+import { addDoc, applyFixes, buildIndex, kindOf, storeDoc, toRead, type FinState } from "./fin-sync";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -76,6 +76,20 @@ async function main() {
   storeDoc(st, "S100ZOPE", load("S100ZOPE"));
   const c = st.companies.E04848;
   expect("会社の記録に5期分と出どころ", c.annual.length === 5 && c.annualSource?.docId === "S100ZOPE" && c.secCode === "9699");
+  // 半期報告書しかない会社: 前の読み方で入った通期を、半期報告書の通期で入れ替える
+  const hs: FinState = { version: 1, parser: 3, generatedAt: "", docs: {}, companies: {} };
+  addDoc(hs, { ...meta("S100ZOBD", "160", "043A00", "2026-11-13 10:00"), edinetCode: "E99999", secCode: "99990", filerName: "半期だけ株式会社" });
+  hs.companies.E99999.annual = [{ periodEnd: "2026-03-31", basis: "non_consolidated", standard: "Japan GAAP", values: { equityRatio: 306282 } } as never];
+  hs.docs.S100ZOBD.status = "ok";
+  const refixed = applyFixes(hs, false);
+  const back = (hs.docs.S100ZOBD.status as string) === "pending";
+  expect("直しは有報のない会社の半期報告書だけを読み直しに戻す（一度だけ）", refixed === 1 && back && applyFixes(hs, false) === 0 && !!hs.fixes?.includes("interim-only-annual"));
+  expect("読み方を変えて全部読み直すときは直しの印だけ付ける", applyFixes({ version: 1, parser: 3, generatedAt: "", docs: {}, companies: {} }, true) === 0);
+  storeDoc(hs, "S100ZOBD", load("S100ZOBD"));
+  const hc = hs.companies.E99999;
+  expect("半期報告書の通期で入れ替わる（古い比率が残らない）", hc.annual.length === 1 && hc.annual[0].values.netIncome === -388975000000 && hc.annual[0].values.equityRatio !== 306282 && !!hc.interim);
+  storeDoc(st, "HALF", load("S100ZOBD"));
+  expect("有報のある会社は半期報告書で5期分を上書きしない", st.companies.E04848.annual.length === 5 && st.companies.E04848.annualSource?.docId === "S100ZOPE");
   st.generatedAt = "2026-12-20T00:00:00Z";
   const idx = buildIndex(st);
   expect("一覧は [EDINET, 証券コード, 社名, 英語名]", idx.count === 1 && idx.companies[0][0] === "E04848" && idx.companies[0][1] === "9699");
