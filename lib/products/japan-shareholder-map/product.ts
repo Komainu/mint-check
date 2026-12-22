@@ -14,9 +14,11 @@ const BASE = "https://raw.githubusercontent.com/Komainu/mint-check/holder-data";
 export const HOLDER_INDEX_URL = `${BASE}/index.json`;
 const STALE_MS = 12 * 3600_000;
 const MAX_CODES = 10;
+/** heldBy は計上額の大きい順に先頭だけ返す（大手銀行は数百社に持たれていて、返事が大きくなりすぎるため）。件数は heldByCount */
+const HELD_BY_SHOWN = 30;
 const NOT_CHARGED = "You were not charged.";
 const DISCLAIMER =
-  "As filed in the latest annual securities report (yuho) on EDINET: top-10 shareholders (individuals shown as \"individual\"), ownership by holder type (share units), treasury shares, and strategic (cross-) shareholdings with the holder's own mutual-holding flag. heldBy is matched by company name across reports read so far. Not investment advice.";
+  "As filed in the latest annual securities report (yuho) on EDINET: top-10 shareholders (individuals shown as \"individual\"), ownership by holder type (share units), treasury shares, and strategic (cross-) shareholdings with the holder's own mutual-holding flag. heldBy (top 30 by book value; heldByCount is the total) is matched by company name across reports read so far. Not investment advice.";
 const price = () => process.env.SHAREHOLDER_MAP_PRICE || "$0.01";
 
 type IndexRow = readonly [string, string | null, string, string | null];
@@ -93,19 +95,21 @@ export async function runShareholderMap(input: Record<string, string | null>, no
     return { status: 404, body: { error: `No annual report on record for ${codes.join(", ")}. Coverage is still growing (${index.count} companies). ${NOT_CHARGED}` } };
   }
   const companies: CompanyHolders[] = [];
+  const full: CompanyHolders[] = [];
   const notFound: string[] = [];
   try {
     for (const r of rows) {
       const rec = r.row ? await loader.company(r.row[0]) : null;
-      if (rec) companies.push(rec);
+      if (rec) full.push(rec);
+      if (rec) companies.push({ ...rec, heldByCount: rec.heldBy.length, heldBy: rec.heldBy.slice(0, HELD_BY_SHOWN) } as CompanyHolders);
       else notFound.push(r.code);
     }
   } catch {
     return { status: 502, body: { error: `Shareholder data could not be read. ${NOT_CHARGED}` } };
   }
   // 照会した会社どうしの持ち合い（片方の政策保有株式にもう片方が載っている）
-  const links = companies.flatMap(a =>
-    a.heldBy.filter(h => companies.some(b => b.edinetCode === h.edinetCode)).map(h => ({ holder: h.edinetCode, held: a.edinetCode, shares: h.shares, bookValueYen: h.bookValueYen, via: h.via })),
+  const links = full.flatMap(a =>
+    a.heldBy.filter(h => full.some(b => b.edinetCode === h.edinetCode)).map(h => ({ holder: h.edinetCode, held: a.edinetCode, shares: h.shares, bookValueYen: h.bookValueYen, via: h.via })),
   );
   return { status: 200, body: { count: companies.length, companies, notFound, ...(companies.length > 1 ? { linksAmongRequested: links } : {}), ...meta } };
 }

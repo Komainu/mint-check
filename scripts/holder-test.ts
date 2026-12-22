@@ -68,6 +68,12 @@ async function main() {
   const two = await runShareholderMap({ code: "7203,8306" }, now);
   const b = two.body as { count: number; linksAmongRequested: { holder: string; held: string }[]; notFound: string[] };
   expect("2社を1回で返す、照会した会社どうしの持ち合いも", two.status === 200 && b.count === 2 && b.linksAmongRequested.some(l => l.holder === "E03606" && l.held === "E02144") && b.linksAmongRequested.some(l => l.holder === "E02144" && l.held === "E03606"));
+  // 30社を超える heldBy は先頭30件と件数
+  const many = { ...state.companies.E02144, heldBy: Array.from({ length: 45 }, (_, i) => ({ ...state.companies.E02144.heldBy[0], edinetCode: `E9${String(i).padStart(4, "0")}` })) };
+  setHolderLoader({ index: async () => buildIndex(state), company: async e => (e === "E02144" ? many : state.companies[e] ?? null) });
+  const big = (await runShareholderMap({ code: "7203" }, now)).body as { companies: { heldBy: unknown[]; heldByCount: number }[] };
+  expect("heldBy は先頭30件、heldByCount は全部の数", big.companies[0].heldBy.length === 30 && big.companies[0].heldByCount === 45);
+  setHolderLoader({ index: async () => buildIndex(state), company: async e => state.companies[e] ?? null });
   const partial = (await runShareholderMap({ code: "7203,9999" }, now)).body as { count: number; notFound: string[] };
   expect("一部が見つからなければ notFound に入れて残りを返す", partial.count === 1 && partial.notFound[0] === "9999");
   expect("全部見つからなければ 404（課金なし）", (await runShareholderMap({ code: "9999" }, now)).status === 404);
