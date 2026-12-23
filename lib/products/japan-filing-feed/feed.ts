@@ -37,7 +37,7 @@ export type StoredFiling = {
   dt: string;
   /** 書類の名前（EDINET の docDescription） */
   d: string;
-  /** 提出者の EDINET コードと名前 */
+  /** 提出者の EDINET コードと名前。個人の提出者は残さない（f は ""、fn は "individual"、i は 1） */
   f: string;
   fn: string;
   /** 対象の会社（大量保有の発行者・公開買付けの相手方）の EDINET コード。なければ省く */
@@ -52,6 +52,8 @@ export type StoredFiling = {
   x?: 1;
   /** 1: 英文の書類がある */
   en?: 1;
+  /** 1: 提出者は個人 */
+  i?: 1;
 };
 
 /** 枝 filing-data の meta.json */
@@ -129,7 +131,7 @@ const empty = (v: string | null | undefined) => v === null || v === undefined ||
  * 上場会社に関わる書類だけ、短い形にする。投資信託（fundCode あり）・非開示・種別の分からない書類・上場会社の関わらない書類は null。
  * 上場かどうか: 書類の証券コード、または会社の表（EDINET コードリスト）に証券コードがあるか。
  */
-export function toStored(d: DocMeta, listed: (e: string) => boolean): StoredFiling | null {
+export function toStored(d: DocMeta, listed: (e: string) => boolean, individual: (e: string) => boolean = () => false): StoredFiling | null {
   if (!d.docID || !d.docTypeCode || !d.submitDateTime || !d.edinetCode) return null;
   if (!empty(d.fundCode)) return null;
   if (!DOC_TYPES[d.docTypeCode]) return null;
@@ -137,7 +139,10 @@ export function toStored(d: DocMeta, listed: (e: string) => boolean): StoredFili
   const filerListed = !empty(d.secCode) || listed(d.edinetCode);
   const subjectListed = subject !== null && listed(subject);
   if (!filerListed && !subjectListed) return null;
-  const out: StoredFiling = { id: d.docID, at: d.submitDateTime.slice(0, 16), dt: d.docTypeCode, d: (d.docDescription ?? "").trim(), f: d.edinetCode, fn: (d.filerName ?? "").trim() };
+  // 個人の提出者（大量保有報告書など）は名前も EDINET コードも残さない（12号・14号と同じ決まり、2026-12-23 Tarou）
+  const person = !filerListed && individual(d.edinetCode);
+  const out: StoredFiling = { id: d.docID, at: d.submitDateTime.slice(0, 16), dt: d.docTypeCode, d: (d.docDescription ?? "").trim(), f: person ? "" : d.edinetCode, fn: person ? "individual" : (d.filerName ?? "").trim() };
+  if (person) out.i = 1;
   if (subject) out.s = subject;
   if (!empty(d.periodStart)) out.ps = d.periodStart!;
   if (!empty(d.periodEnd)) out.pe = d.periodEnd!;
@@ -148,7 +153,7 @@ export function toStored(d: DocMeta, listed: (e: string) => boolean): StoredFili
   return out;
 }
 
-type Party = { edinetCode: string; secCode: string | null; name: string; nameEn: string | null };
+type Party = { edinetCode: string | null; secCode: string | null; name: string; nameEn: string | null };
 
 const party = (e: string, fallbackName: string | null, companies: Record<string, CompanyRow>): Party => {
   const c = companies[e];
@@ -168,7 +173,7 @@ export function expand(f: StoredFiling, companies: Record<string, CompanyRow>) {
     amendment,
     parentDocId: f.p ?? null,
     withdrawn: f.w === 1,
-    filer: party(f.f, f.fn, companies),
+    filer: f.i ? { edinetCode: null, secCode: null, name: "individual", nameEn: null } : party(f.f, f.fn, companies),
     subject: f.s ? party(f.s, null, companies) : null,
     period: f.ps || f.pe ? { start: f.ps ?? null, end: f.pe ?? null } : null,
     xbrl: f.x === 1,

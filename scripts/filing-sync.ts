@@ -10,15 +10,39 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { codeList } from "./tob-sync";
+import { unzipSync } from "fflate";
+import { csvLine } from "./tob-sync";
 import { partiesOf, SOURCE, toStored, type CompanyRow, type DocMeta, type FilingMeta, type StoredFiling } from "../lib/products/japan-filing-feed/feed";
 
 export type { FilingMeta };
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-export const PARSER = 1;
+export const PARSER = 2; // 2: 個人の提出者は名前と EDINET コードを残さない
 export const KEEP_DAYS = 31;
 const RECHECK_DAYS = 3;
+
+const CODELIST = "https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip";
+
+/** EDINET コードリスト: 上場会社の表と、個人の提出者の EDINET コード（提出者種別が「個人」） */
+export async function readCodeList(): Promise<{ companies: Record<string, CompanyRow>; individuals: Set<string> }> {
+  const res = await fetch(CODELIST, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+  return parseCodeList(new TextDecoder("shift_jis").decode(Object.values(files)[0]));
+}
+
+export function parseCodeList(text: string): { companies: Record<string, CompanyRow>; individuals: Set<string> } {
+  const companies: Record<string, CompanyRow> = {};
+  const individuals = new Set<string>();
+  for (const line of text.split(/\r?\n/).slice(2)) {
+    const c = csvLine(line);
+    if (!/^E\d{5}$/.test(c[0] ?? "")) continue;
+    if ((c[1] ?? "").includes("個人")) individuals.add(c[0]);
+    const sec = (c[11] ?? "").trim();
+    if (sec) companies[c[0]] = [sec.slice(0, 4), c[6], c[7] || null];
+  }
+  return { companies, individuals };
+}
 
 const jstDay = (ms: number) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 
@@ -31,6 +55,7 @@ export function buildDays(
   lists: Record<string, DocMeta[]>,
   listed: (e: string) => boolean,
   now: number,
+  individual: (e: string) => boolean = () => false,
 ): Record<string, StoredFiling[]> {
   const cutoff = jstDay(now - (KEEP_DAYS - 1) * 86_400_000);
   const out: Record<string, StoredFiling[]> = {};
@@ -40,7 +65,7 @@ export function buildDays(
     const seen = new Set<string>();
     const rows: StoredFiling[] = [];
     for (const m of metas) {
-      const s = toStored(m, listed);
+      const s = toStored(m, listed, individual);
       if (s && !seen.has(s.id)) {
         seen.add(s.id);
         rows.push(s);
@@ -106,10 +131,9 @@ async function main() {
   const fresh = !prevMeta || prevMeta.parser !== PARSER;
   const prev = fresh ? {} : readPrevDays(dir);
 
-  const codes = await codeList();
-  const companies: Record<string, CompanyRow> = {};
-  for (const [e, c] of codes) if (c.secCode) companies[e] = [c.secCode, c.name, c.nameEn];
+  const { companies, individuals } = await readCodeList();
   if (Object.keys(companies).length < 3000) throw new Error(`EDINET code list looks wrong: ${Object.keys(companies).length} listed companies`);
+  if (individuals.size < 100) throw new Error(`EDINET code list looks wrong: ${individuals.size} individual filers`);
   const listed = (e: string) => e in companies;
 
   const now = Date.now();
@@ -139,7 +163,7 @@ async function main() {
   // 直近の日が1日も読めないときは書かない（店は前回のデータのまま、古くなれば 503）
   if (!rechecked.some(d => d >= jstDay(now - (RECHECK_DAYS - 1) * 86_400_000))) throw new Error("no recent day could be read");
 
-  const days = buildDays(prev, lists, listed, now);
+  const days = buildDays(prev, lists, listed, now, e => individuals.has(e));
   const meta = writeFeed(dir, days, companies, listed, rechecked, now);
   const total = Object.values(meta.days).reduce((a, b) => a + b, 0);
   console.log(`days ${Object.keys(meta.days).length}, filings ${total}, companies with filings ${meta.companies}, read lists ${rechecked.length}, latest ${meta.latestFiledAt}`);
