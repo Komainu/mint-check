@@ -1,0 +1,44 @@
+# 15号 Japan Filing Feed のデータ作り。1時間ごとに EDINET API（鍵は Secrets の EDINET_API_KEY）の書類一覧を読み、
+# 上場会社に関わる書類だけを枝 filing-data の meta.json・days/<日付>.json・c/<EDINETコード>.json・companies.json に書く。
+# 書類の中身は読まない。店はこの枝を読むだけ。出典: EDINET（金融庁）、PDL1.0。API で取得（EDINET の規約でスクレイピングは禁止）。
+name: filing data
+on:
+  schedule:
+    - cron: "29 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product13-japan-company-dossier]
+    paths: ["scripts/filing-sync.ts", "lib/products/japan-filing-feed/feed.ts", ".github/workflows/filing-data.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: filing-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin filing-data; then git archive FETCH_HEAD | tar -x -C data || true; fi
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/filing-sync.ts data
+      - name: 枝 filing-data に書く
+        run: |
+          cd data
+          git init -q -b filing-data
+          git config user.name "filing-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "filing data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" filing-data

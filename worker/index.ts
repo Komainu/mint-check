@@ -30,6 +30,7 @@ import { runFinancialsSample } from "../lib/products/japan-company-financials/pr
 import { runOfferSample } from "../lib/products/japan-equity-offering-watch/product";
 import { runDossierSample } from "../lib/products/japan-company-dossier/product";
 import { runShareholderMapSample } from "../lib/products/japan-shareholder-map/product";
+import { runFilingSample } from "../lib/products/japan-filing-feed/product";
 import { dispatchDataWorkflows, shouldDispatch } from "../lib/shop/data-dispatch";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
 import {
@@ -281,6 +282,12 @@ app.get("/api/japan-company-dossier/sample", async c => {
 // Japan Shareholder Map の無料の見本（何社分あるかと、1社の上位3株主と政策保有の数）。料金所の外に置く。記録は枝 holder-data
 app.get("/api/japan-shareholder-map/sample", async c => {
   const { result } = await cached("japan-shareholder-map:sample", () => runShareholderMapSample(`${publicOrigin()}/api/japan-shareholder-map`));
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
+// Japan Filing Feed の無料の見本（日ごとの件数と新しい5件の題名）。料金所の外に置く。記録は枝 filing-data
+app.get("/api/japan-filing-feed/sample", async c => {
+  const { result } = await cached("japan-filing-feed:sample", () => runFilingSample(`${publicOrigin()}/api/japan-filing-feed`));
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 
