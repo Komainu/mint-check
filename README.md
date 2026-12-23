@@ -144,6 +144,13 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.31.0（2026-12-24）16号商品 Japan Stock Screener
+
+- 新商品 `GET /api/japan-stock-screener`（$0.01）。日本の上場会社（約3,800社）を、有価証券報告書（EDINET）の最新の通期の数字で絞り込んで並べる。`?where=roe>=10,equityRatio>=40,dividendIncreaseYears>=2`（12個まで、`>=`・`<=`・`>`・`<`・`=`）で28項目（売上・営業利益・経常利益・純利益・純資産・総資産・自己資本比率・ROE・EPS・BPS・1株配当・配当性向・PER（期末、届出どおり）・営業CF・フリーCF・現金・従業員数・営業利益率・純利益率・売上/営業利益/純利益/配当の前期比・連続増配の年数（最大4）・売上の年平均成長率・期の数・半期の売上/純利益の前年同期比）と `periodEnd`（日付）。`?sector=`（東証33業種、日本語か英語の一部）、`?standard=`（JGAAP・IFRS・USGAAP・JMIS）、`?q=`（社名）、`?sort=`・`?order=`、`?limit=`（200まで）・`?offset=`。合う会社がなければ 404（課金なし）。無料の見本 `/api/japan-stock-screener/sample`。割安・割高は言わない。出典 EDINET（PDL1.0）。
+- 前期比は同じ基準（連結か単体）・同じ会計基準で、期末の間が1年（350〜380日）のときだけ。1株配当は株式分割で調整しない。
+- 理由: Bazaar で日本の店のうち客がいるのは会社の数字の店（他店のスナップショット30日5人、スクリーナー3人）。他店のスクリーナーは $0.02 で、配当・PER・成長率・連続増配では絞れない。
+- データは GitHub Actions（`.github/workflows/screen-data.yml`、毎時13分、店の毎時起動の一覧にも追加）が11号の枝 `fin-data` を読み、枝 `screen-data` に `screen.json`（説明）・`screen.bin`（数字、Float64 の列）・`screen.tsv`（社名）を置く。大きな JSON にしないのは Workers の CPU 制限のため（1.1MB の JSON の読み込みが手元で7〜13ms）。業種は EDINET コード一覧の提出者業種。12時間より古ければ 503（課金なし）。テスト `scripts/screen-test.ts`。
+
 ### v0.30.1（2026-12-23）Japan Filing Feed: 個人の提出者
 
 - 大量保有報告書などを個人が出したときは、提出者の名前と EDINET コードを残さず `"individual"` にする（12号・14号と同じ決まり、Tarou 決定）。個人かどうかは EDINET コードリストの提出者種別で見る。PARSER 2（次の回で31日分を読み直す）。元の書類の項目名は `parentDocId`。

@@ -1,0 +1,46 @@
+# 16号 Japan Stock Screener のデータ作り。1時間ごとに、11号の枝 fin-data（EDINET の有価証券報告書・半期報告書の数字）を読み、
+# 各社の最新の通期と計算（前期比・連続増配・半期の前年同期比など）を全社分まとめて、枝 screen-data の screen.json・screen.bin・screen.tsv に書く。
+# 業種は EDINET コード一覧（Edinetcode.zip、鍵は不要）。店はこの枝を読むだけ。出典: EDINET（金融庁）、PDL1.0。
+name: screen data
+on:
+  schedule:
+    - cron: "13 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product13-japan-company-dossier]
+    paths:
+      - "scripts/screen-sync.ts"
+      - "lib/products/japan-stock-screener/screen.ts"
+      - ".github/workflows/screen-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: screen-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: fin-data を取り出す
+        run: |
+          mkdir -p src
+          git fetch --depth=1 origin fin-data
+          git archive FETCH_HEAD | tar -x -C src
+      - name: 全社をまとめる
+        run: npx tsx scripts/screen-sync.ts src out
+      - name: 枝 screen-data に書く
+        run: |
+          cd out
+          git init -q -b screen-data
+          git config user.name "screen-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "screen data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" screen-data

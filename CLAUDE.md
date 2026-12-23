@@ -4,7 +4,7 @@ Base で x402 の有料 API（オンチェーンの点検）を売る店のリ�
 
 ## 何があるか
 
-- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check・Japan IPO Facts・Japan Large Holding Watch・Japan Tender Offer Watch・Japan Share Buyback Watch・Japan Corporate Event Watch・Japan Company Financials・Japan Equity Offering Watch・Japan Company Dossier・Japan Shareholder Map・Japan Filing Feed）。商品を足すときは `npm run new-product`
+- `lib/products/` 商品（Mint Check・x402 Seller Check・Tokenized Stock Check・Hyperliquid Funding Radar・Base Token Check・Japan IPO Facts・Japan Large Holding Watch・Japan Tender Offer Watch・Japan Share Buyback Watch・Japan Corporate Event Watch・Japan Company Financials・Japan Equity Offering Watch・Japan Company Dossier・Japan Shareholder Map・Japan Filing Feed・Japan Stock Screener）。商品を足すときは `npm run new-product`
 - `lib/shop/` 料金所・売上記録（Notion へ自動で1行）・照会対象の記録・発見用ファイル（`/SKILL.md`・`/llms.txt`・`/openapi.json`・`/.well-known/x402`）
 - `worker/index.ts` 本番の入口（Cloudflare Workers、https://mint-check.xakahiro.workers.dev ）。Hyperliquid Funding Radar の新規上場の記録は KV（`HL_RADAR`）と5分ごとの定期実行（`scheduled`）で持つ。402 の回数（店に来たが払わなかった回数）は Durable Object（`VISIT_STATS`、`worker/visit-stats-do.ts`）に数だけ持ち、`/api/ops/visit-stats`（鍵なし、数だけ。2026-12-20 Tarou 決定）で読む。`app/` は旧 Vercel 版で同じ `lib/` を使う
 - Japan IPO Facts のデータは GitHub Actions（`.github/workflows/ipo-data.yml`、1時間ごと、Secrets の `EDINET_API_KEY`）が EDINET API から作り、枝 `ipo-data` の `ipo.json` に置く。店はそれを読むだけ（Workers の CPU 制限のため）。評価の印は付けない（投資助言にしない）
@@ -16,6 +16,7 @@ Base で x402 の有料 API（オンチェーンの点検）を売る店のリ�
 - Japan Company Dossier（13号）は上の日本の商品7つのまとめ。`.github/workflows/dossier-data.yml`（1時間ごと、EDINET の鍵は不要）が `scripts/dossier-sync.ts` で各商品のデータ用の枝を読み、各商品の本体（`runFinancials` など）をそのまま会社ごとに呼んで、枝 `dossier-data` に `index.json`（[EDINET, 証券コード, 社名, 英語名, 出来事のある区分の数]）・`c/<EDINETコード>.json` を置く。各商品の読み方を変えると、次の回からまとめにも入る。元データが半分以上の会社で読めない区分があれば書かずに止まる。良い悪いは言わない
 - Japan Shareholder Map（14号）も同じ作り（`.github/workflows/holder-data.yml`、`scripts/holder-sync.ts`、枝 `holder-data` に `state.json`・`index.json`・`c/<EDINETコード>.json`）。有価証券報告書の大株主・所有者別状況・自己株式・政策保有株式と、銘柄名を社名と突き合わせた heldBy（誰に政策保有されているか）。1回に最大10社。大株主の個人は "individual"。良い悪いは言わない
 - Japan Filing Feed（15号）も同じ作り（`.github/workflows/filing-data.yml`、`scripts/filing-sync.ts`、枝 `filing-data` に `meta.json`・`days/<日付>.json`・`c/<EDINETコード>.json`・`companies.json`）。EDINET の書類一覧（documents.json）だけを読み、書類の中身は読まない。上場会社が提出者か対象の会社（issuer・subject）の書類だけ、投資信託は外す。初回31日、以後は直近3日の一覧を毎回読み直す。`since` で前回より後だけ、何もなければ 404（課金なし）。良い悪いは言わない
+- Japan Stock Screener（16号）は11号の枝 `fin-data` のまとめ。`.github/workflows/screen-data.yml`（1時間ごと、EDINET の鍵は不要）が `scripts/screen-sync.ts` で全社の最新の通期1行と計算（前期比・連続増配・半期の前年同期比など）を作り、枝 `screen-data` に `screen.json`（説明）・`screen.bin`（数字、Float64 の列ごとの並び）・`screen.tsv`（社名）を置く。大きな JSON にしないのは Workers の CPU 制限のため。前期比は同じ基準・同じ会計基準で期末の間が1年のときだけ。1株配当は分割の調整をしない。割安・割高は言わない
 - Japan Large Holding Watch（大量保有報告書）のデータも同じ作り: GitHub Actions（`.github/workflows/stake-data.yml`、1時間ごと、同じ Secrets の `EDINET_API_KEY`）が `scripts/stake-sync.ts` で書類一覧と CSV を読み、枝 `stake-data` の `stake.json` に置く。店はそれを読むだけ。データは PDL1.0 で、出典と加工の表示を返事に入れる
 - `packages/x402-precheck/` 無料の部品（npm `x402-precheck`）
 - `packages/x402-precheck-mcp/` MCP サーバー（npm `@sankaku1128/x402-precheck-mcp`、公式 MCP Registry `io.github.Komainu/x402-precheck-mcp`）。名前は頭の `@sankaku1128/` まで必ず書く
