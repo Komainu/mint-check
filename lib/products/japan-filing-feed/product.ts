@@ -272,7 +272,7 @@ export const japanFilingFeed: Product = {
           docTypeCode: "350",
           title: "変更報告書",
           amendment: false,
-          amends: null,
+          parentDocId: null,
           withdrawn: false,
           filer: { edinetCode: "E00000", secCode: null, name: "Example Asset Management", nameEn: null },
           subject: { edinetCode: "E00001", secCode: "0000", name: "Example Co., Ltd.", nameEn: "EXAMPLE CO.,LTD." },
@@ -303,7 +303,7 @@ export const japanFilingFeed: Product = {
     outputs: {
       type: "object",
       properties: {
-        filings: { type: "array", items: { type: "object" }, description: "Filings newest first: docId, filedAt (Japan time), type, title, filer, subject company, period, amendment flags and EDINET link." },
+        filings: { type: "array", items: { type: "object" }, description: "Filings newest first: docId, filedAt (Japan time), type, title, filer, subject company, period, amendment flag, parent document and EDINET link." },
         counts: { type: "object", description: "Number of filings per type in the window." },
         cursor: { type: "string", description: "Newest filedAt; pass as since to get only newer filings." },
         updatedAt: { type: "string" },

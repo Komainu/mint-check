@@ -44,7 +44,7 @@ export type StoredFiling = {
   s?: string;
   ps?: string;
   pe?: string;
-  /** 訂正の元の書類 */
+  /** 元の書類（訂正なら訂正前、公開買付報告書・意見表明報告書なら届出書。EDINET の parentDocID） */
   p?: string;
   /** 1: 取下げ書・取り下げられた書類 */
   w?: 1;
@@ -166,7 +166,7 @@ export function expand(f: StoredFiling, companies: Record<string, CompanyRow>) {
     docTypeCode: f.dt,
     title: f.d,
     amendment,
-    amends: f.p ?? null,
+    parentDocId: f.p ?? null,
     withdrawn: f.w === 1,
     filer: party(f.f, f.fn, companies),
     subject: f.s ? party(f.s, null, companies) : null,

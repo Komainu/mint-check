@@ -78,7 +78,7 @@ async function main() {
   expect("投資信託・上場会社の関わらない書類・非開示は外す", s[3] === null && s[4] === null && s[8] === null);
   expect("非上場の運用会社の大量保有報告書は、発行者が上場なら残す", s[2]?.s === "E10003" && s[2]?.f === "E20001");
   expect("取り下げられた書類に印", s[7]?.w === 1);
-  expect("訂正の元の書類", s[6]?.p === "S100A000");
+  expect("元の書類（parentDocID）", s[6]?.p === "S100A000");
   const x = expand(s[2]!, companies);
   expect("返事の形: 種類・提出者・対象の会社・リンク", x.type === "large_holding_report" && x.filer.name === "架空アセットマネジメント株式会社" && x.filer.secCode === null && x.subject?.secCode === "1003" && x.url.endsWith("?S100A003,,"));
   const h = expand(s[0]!, companies);
