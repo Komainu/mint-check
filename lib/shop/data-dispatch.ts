@@ -24,6 +24,7 @@ export const DATA_WORKFLOWS = [
   "holder-data.yml", // 14号 Japan Shareholder Map
   "filing-data.yml", // 15号 Japan Filing Feed
   "screen-data.yml", // 16号 Japan Stock Screener（fin-data を読んでまとめる。1つ前の回のデータを使う）
+  "us-ipo-data.yml", // 17号 US IPO Pipeline
   "dossier-data.yml", // 13号 Japan Company Dossier（上の各データを読んでまとめる。1つ前の回のデータを使う）
 ] as const;
 

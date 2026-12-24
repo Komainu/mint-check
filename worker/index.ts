@@ -31,6 +31,7 @@ import { runOfferSample } from "../lib/products/japan-equity-offering-watch/prod
 import { runDossierSample } from "../lib/products/japan-company-dossier/product";
 import { runShareholderMapSample } from "../lib/products/japan-shareholder-map/product";
 import { runFilingSample } from "../lib/products/japan-filing-feed/product";
+import { runUsIpoSample } from "../lib/products/us-ipo-pipeline/product";
 import { runScreenerSample } from "../lib/products/japan-stock-screener/product";
 import { dispatchDataWorkflows, shouldDispatch } from "../lib/shop/data-dispatch";
 import { kvStore, getRadarStore, refreshRadar, setRadarStore, type KvLike } from "../lib/products/hyperliquid-funding-radar/store";
@@ -295,6 +296,12 @@ app.get("/api/japan-filing-feed/sample", async c => {
 // Japan Stock Screener の無料の見本（何社分あるか・使える項目・業種ごとの社数・ROE 上位3社）。料金所の外に置く。記録は枝 screen-data
 app.get("/api/japan-stock-screener/sample", async c => {
   const { result } = await cached("japan-stock-screener:sample", () => runScreenerSample(`${publicOrigin()}/api/japan-stock-screener`));
+  return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
+});
+
+// US IPO Pipeline の無料の見本（段階ごとの件数と、最近値決めした3社の名前と値段）。料金所の外に置く。記録は枝 us-ipo-data
+app.get("/api/us-ipo-pipeline/sample", async c => {
+  const { result } = await cached("us-ipo-pipeline:sample", () => runUsIpoSample(`${publicOrigin()}/api/us-ipo-pipeline`));
   return c.json(result.body as object, result.status as 200, { ...PUBLIC_HEADERS, "cache-control": "public, max-age=60" });
 });
 

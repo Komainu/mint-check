@@ -1,0 +1,47 @@
+# 17号 US IPO Pipeline のデータ作り。1時間ごとに SEC EDGAR の公開ファイル（新着一覧・索引・会社ごとの提出の一覧・目論見書）を読み、
+# 新規上場の案件を枝 us-ipo-data の meta.json・deals.json・c/<CIK>.json に書く。店はこの枝を読むだけ。
+# SEC の決まり: 1秒10回まで（ここでは5回まで）、User-Agent に名前と連絡先（Secrets の SEC_USER_AGENT、ログには出ない）。
+name: us ipo data
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, product13-japan-company-dossier]
+    paths:
+      - "scripts/us-ipo-sync.ts"
+      - "lib/products/us-ipo-pipeline/parse.ts"
+      - ".github/workflows/us-ipo-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: us-ipo-data
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 前回のデータを取り出す
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin us-ipo-data; then git archive FETCH_HEAD | tar -x -C data || true; fi
+      - name: EDGAR から読む
+        env:
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: npx tsx scripts/us-ipo-sync.ts data
+      - name: 枝 us-ipo-data に書く
+        run: |
+          cd data
+          git init -q -b us-ipo-data
+          git config user.name "us-ipo-data bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "us ipo data $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" us-ipo-data
