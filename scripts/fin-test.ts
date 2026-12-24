@@ -84,6 +84,48 @@ async function main() {
   const refixed = applyFixes(hs, false);
   const back = (hs.docs.S100ZOBD.status as string) === "pending";
   expect("直しは有報のない会社の半期報告書だけを読み直しに戻す（一度だけ）", refixed === 1 && back && applyFixes(hs, false) === 0 && !!hs.fixes?.includes("interim-only-annual"));
+  // 営業利益の補い（2026-12-24）: 読めた書類をすべて読み直しに戻す（一度だけ、すでに当てた直しは当てない）
+  const os: FinState = { version: 1, parser: 3, generatedAt: "", docs: {}, companies: {}, fixes: ["interim-only-annual"] };
+  addDoc(os, meta("S100ZOPE", "120", "030000", "2026-12-18 10:00"));
+  addDoc(os, { ...meta("FAILED", "120", "030000", "2026-12-18 10:00"), edinetCode: "E88888", secCode: "88880" });
+  os.docs.S100ZOPE.status = "ok";
+  os.docs.FAILED.status = "failed";
+  expect(
+    "営業利益の直しは読めた書類をすべて読み直しに戻す（一度だけ）",
+    applyFixes(os, false) === 1 && (os.docs.S100ZOPE.status as string) === "pending" && os.docs.FAILED.status === "failed" && applyFixes(os, false) === 0 && !!os.fixes?.includes("operating-income-statement"),
+  );
+  // 損益計算書の営業利益で補う（日本基準・IFRS・単体・米国基準）
+  const R = (element: string, context: string, value: string) => ({ element, context, value });
+  const dei = [R("jpdei_cor:CurrentFiscalYearEndDateDEI", "FilingDateInstant", "2026-03-31"), R("jpdei_cor:TypeOfCurrentPeriodDEI", "FilingDateInstant", "FY")];
+  const jg = parseFinancials([
+    ...dei,
+    R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "CurrentYearDuration", "1000"),
+    R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "Prior1YearDuration", "900"),
+    R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "Prior2YearDuration", "800"),
+    R("jppfs_cor:OperatingIncome", "CurrentYearDuration", "120"),
+    R("jppfs_cor:OperatingIncome", "Prior1YearDuration", "-30"),
+    R("jppfs_cor:OperatingIncome", "CurrentYearDuration_NonConsolidatedMember", "70"),
+  ]);
+  expect(
+    "日本基準: 主要な経営指標にない営業利益を損益計算書で補う（当期・前期、連結の値）",
+    jg.annual.map(y => y.values.operatingIncome).join() === ",-30,120",
+  );
+  const jgNon = parseFinancials([...dei, R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "CurrentYearDuration_NonConsolidatedMember", "500"), R("jppfs_cor:OperatingIncome", "CurrentYearDuration_NonConsolidatedMember", "40")]);
+  expect("単体だけの会社は単体の営業利益", jgNon.annual[0].basis === "non_consolidated" && jgNon.annual[0].values.operatingIncome === 40);
+  const ifrs = parseFinancials([...dei, R("jpcrp_cor:RevenueIFRSSummaryOfBusinessResults", "CurrentYearDuration", "2000"), R("jpigp_cor:OperatingProfitLossIFRS", "CurrentYearDuration", "300"), R("jppfs_cor:OperatingIncome", "CurrentYearDuration", "999")]);
+  expect("IFRS は IFRS の営業利益（日本基準の要素は使わない）", ifrs.annual[0].standard === "IFRS" && ifrs.annual[0].values.operatingIncome === 300);
+  const kept = parseFinancials([...dei, R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "CurrentYearDuration", "1000"), R("jpcrp_cor:OperatingIncomeLossSummaryOfBusinessResults", "CurrentYearDuration", "111"), R("jppfs_cor:OperatingIncome", "CurrentYearDuration", "222")]);
+  expect("主要な経営指標に営業利益があればそちらを使う", kept.annual[0].values.operatingIncome === 111);
+  const half = parseFinancials([
+    R("jpdei_cor:CurrentFiscalYearEndDateDEI", "FilingDateInstant", "2027-03-31"),
+    R("jpdei_cor:TypeOfCurrentPeriodDEI", "FilingDateInstant", "HY"),
+    R("jpdei_cor:CurrentPeriodEndDateDEI", "FilingDateInstant", "2026-09-30"),
+    R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "InterimDuration", "600"),
+    R("jpcrp_cor:NetSalesSummaryOfBusinessResults", "Prior1InterimDuration", "500"),
+    R("jppfs_cor:OperatingIncome", "InterimDuration", "60"),
+    R("jppfs_cor:OperatingIncome", "Prior1InterimDuration", "50"),
+  ]);
+  expect("半期報告書も当中間・前中間の営業利益を補う", half.interim?.current.operatingIncome === 60 && half.interim?.priorYearSame.operatingIncome === 50);
   expect("読み方を変えて全部読み直すときは直しの印だけ付ける", applyFixes({ version: 1, parser: 3, generatedAt: "", docs: {}, companies: {} }, true) === 0);
   storeDoc(hs, "S100ZOBD", load("S100ZOBD"));
   const hc = hs.companies.E99999;

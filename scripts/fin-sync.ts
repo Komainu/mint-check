@@ -16,7 +16,7 @@ import { growthOf, parseFinancials, type CompanyFinancials, type XbrlRow } from 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
 const PARSER = 3;
 /** 全部は読み直さず、一部の書類だけ読み直す直し。名前を足すと次の回で一度だけ動く */
-const FIXES = ["interim-only-annual"] as const;
+const FIXES = ["interim-only-annual", "operating-income-statement"] as const;
 const FIRST_DAYS = 400;
 const RECHECK_DAYS = 5;
 const MAX_READ = 450;
@@ -101,7 +101,10 @@ export function storeDoc(state: FinState, docId: string, rows: XbrlRow[]) {
   c.updatedAt = new Date().toISOString();
 }
 
-/** まだ当てていない直しを当てる。interim-only-annual: 有報のない会社の半期報告書だけを読み直す */
+/**
+ * まだ当てていない直しを当てる。interim-only-annual: 有報のない会社の半期報告書だけを読み直す。
+ * operating-income-statement（2026-12-24）: 損益計算書の営業利益で補うため、読めた書類をすべて読み直す（1回 MAX_READ 通ずつ、新しい順。読み直すまでは前の値のまま）
+ */
 export function applyFixes(state: FinState, fresh: boolean): number {
   let n = 0;
   for (const fx of FIXES) {
@@ -109,6 +112,13 @@ export function applyFixes(state: FinState, fresh: boolean): number {
     if (!fresh && fx === "interim-only-annual")
       for (const d of Object.values(state.docs))
         if (d.kind === "interim" && !state.companies[d.edinetCode]?.annualSource) {
+          d.status = "pending";
+          d.attempts = 0;
+          n++;
+        }
+    if (!fresh && fx === "operating-income-statement")
+      for (const d of Object.values(state.docs))
+        if (d.status === "ok") {
           d.status = "pending";
           d.attempts = 0;
           n++;

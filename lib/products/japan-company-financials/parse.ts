@@ -142,6 +142,26 @@ function gaapFor(rows: XbrlRow[], ctxBase: string, basis: Basis): Gaap {
 }
 const GAAP_NAMES = { IFRS: "IFRS", USGAAP: "US GAAP", JMIS: "JMIS" } as const;
 
+/**
+ * 営業利益の補い（2026-12-24、16号の試し買いで判明）: 日本基準の「主要な経営指標等の推移」には営業利益の欄がなく、
+ * 主要な経営指標だけを読むと日本基準の会社の99%以上で営業利益が空になる。損益計算書の営業利益で補う。
+ * 損益計算書は当期と前期（半期報告書は当中間と前中間）だけなので、補えるのはその2期。米国基準は損益計算書の要素がないので補わない。
+ */
+const STATEMENT_OPERATING_INCOME: Record<string, string> = {
+  JGAAP: "jppfs_cor:OperatingIncome",
+  IFRS: "jpigp_cor:OperatingProfitLossIFRS",
+};
+export function statementOperatingIncome(rows: XbrlRow[], ctxBase: string, basis: Basis, gaap: Gaap): number | null {
+  const el = STATEMENT_OPERATING_INCOME[gaap ?? "JGAAP"];
+  if (!el) return null;
+  const ctx = `${ctxBase}Duration${basis === "consolidated" ? "" : "_NonConsolidatedMember"}`;
+  for (const r of rows) if (r.element === el && r.context === ctx) {
+    const v = toNum(r.value);
+    if (v != null) return v;
+  }
+  return null;
+}
+
 /** その期の値。中心の指標に連結の値があれば連結だけ、なければ単体だけ（1株配当など提出会社の欄の指標は単体）。基準も1つにそろえる */
 function valuesFor(rows: XbrlRow[], ctxBase: string): { values: Record<string, number | null>; basis: Basis; standard: string; any: boolean } {
   const basis: Basis = CORE.some(m => pick(rows, m, ctxBase, "Duration", "consolidated") != null) ? "consolidated" : "non_consolidated";
@@ -153,6 +173,8 @@ function valuesFor(rows: XbrlRow[], ctxBase: string): { values: Record<string, n
     values[m] = v;
     if (v != null && !PARENT_ONLY.has(m)) any = true;
   }
+  // 主要な経営指標に営業利益がなければ、同じ期・同じ基準の損益計算書の営業利益で補う（上の説明）
+  if (values.operatingIncome == null && any) values.operatingIncome = statementOperatingIncome(rows, ctxBase, basis, gaap);
   return { values, basis, standard: gaap ? GAAP_NAMES[gaap] : "Japan GAAP", any };
 }
 
