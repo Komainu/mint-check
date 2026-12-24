@@ -35,6 +35,7 @@ jobs:
       - name: EDGAR から読む
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          US_IPO_DEBUG: ${{ github.ref != 'refs/heads/main' && '1' || '' }}
         run: npx tsx scripts/us-ipo-sync.ts data
       - name: 枝 us-ipo-data に書く
         run: |

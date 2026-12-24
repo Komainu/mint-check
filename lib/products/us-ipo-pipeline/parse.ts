@@ -115,12 +115,15 @@ export function registrations(sub: Submissions): Registration[] {
       }
     }
     events.sort(byTime);
+    // 値決めの後の訂正・効力発生・別の目論見書（売出しの更新など）はこの新規上場の出来事ではない
+    const firstPriced = events.findIndex(e => e.event === "priced");
+    const kept = firstPriced < 0 ? events : events.filter((e, i) => i <= firstPriced || e.event === "exchange_registration");
     out.push({
       file: f.file,
       form: f.form as "S-1" | "F-1",
       filedAt: f.date,
       confidentialAt: drs?.date ?? null,
-      events,
+      events: kept,
       alreadyReporting: asc.some(x => REPORTS.test(x.form) && (x.accepted || x.date) < start),
     });
     prevStart = start;
@@ -175,18 +178,22 @@ function cp(n: number): string {
   }
 }
 
-/** 目論見書の表紙。「Subject to Completion」か「Rule 424(b)」から、目次か要約の前まで（長くても16,000字） */
-export function coverOf(text: string): string | null {
+/**
+ * 目論見書の表紙。届出は「Subject to Completion」から、値決め後の目論見書（final）は書類の最初から、目次か要約の前まで。
+ * 長さの上限はふつう16,000字、SPAC は表紙に報酬と希薄化の表が入り長いので45,000字
+ */
+export function coverOf(text: string, final = false): string | null {
   // 冒頭の「説明」に同じ語が出ることがあるので、日付のある Subject to Completion を先に探す
   const m =
     /subject\s+to\s+completion\W{0,6}(?:preliminary\s+prospectus\W{0,4})?dated?\b/i.exec(text) ??
     /preliminary\s+prospectus\W{0,6}(?:\(?subject\s+to\s+completion\)?\W{0,6})?dated?\b/i.exec(text) ??
-    /filed\s+pursuant\s+to\s+rule\s+424\s*\(b\)/i.exec(text) ??
+    /filed\s+pursuant\s+to\s+(?:rule\s+)?424/i.exec(text) ??
     /subject\s+to\s+completion/i.exec(text);
-  if (!m) return null;
+  if (!m && !(final && /prospectus/i.test(text.slice(0, 20_000)))) return null;
   // 「Subject to Completion」の行が表紙の題名より後ろに来る書類もあるので少し手前から
-  const from = Math.max(0, m.index - 300);
-  const body = text.slice(from, from + 16_000);
+  const from = final ? 0 : Math.max(0, m!.index - 300);
+  const max = /blank\s+check\s+company/i.test(text.slice(from, from + 9000)) ? 45_000 : 16_000;
+  const body = text.slice(from, from + max);
   const head = Math.min(body.length, 600);
   const end = body.slice(head).search(/\n(table of contents\s*\n(?:page|prospectus summary|about this prospectus|summary)|prospectus summary|about this prospectus)\b/i);
   return end >= 0 ? body.slice(0, head + end) : body;
@@ -199,7 +206,7 @@ const num = (s: string) => {
 const flat = (s: string) => s.replace(/\s*\n\s*/g, " ").replace(/\s\|\s/g, " ").replace(/\s+/g, " ");
 /** "US$[4.00]" のような仮の括弧も読む */
 const USD = String.raw`(?:US|U\.S\.)?\s?\$\s?\[?\s?(\d{1,4}(?:,\d{3})*(?:\.\d{1,4})?)\s?\]?`;
-const SEC_UNIT = String.raw`(?:(?:Class\s+[A-Z]\s+)?(?:common|ordinary)\s+shares?|shares?|units?|ADSs?|American\s+Depositary\s+Shares?)`;
+const SEC_UNIT = String.raw`(?:(?:Class\s+[A-Z]\s+)?(?:common|ordinary)\s+shares?|(?:offered\s+)?shares?|units?|ADSs?|American\s+Depositary\s+Shares?)`;
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 
 export type PriceTerms =
@@ -213,7 +220,8 @@ export type PriceTerms =
 /** 表紙の1株（1ユニット・1ADS）の値段。final は値決め後の目論見書のとき */
 export function readPrice(cover: string, final: boolean): { terms: PriceTerms; evidence: string | null } {
   const t = flat(cover);
-  const around = (i: number, len: number) => t.slice(Math.max(0, i - 60), i + len + 40).trim();
+  // 前後の語の途中で切れないように、半端な端の語は落とす
+  const around = (i: number, len: number) => `${i > 60 ? t.slice(i - 60, i).replace(/^\S*\s/, "") : t.slice(0, i)}${t.slice(i, i + len)}${t.slice(i + len, i + len + 40).replace(/\s\S*$/, "")}`.trim();
   const hits = (re: RegExp) => [...t.matchAll(re)];
   if (!final) {
     const range = hits(new RegExp(String.raw`(?:between\s+${USD}\s*(?:per\s+${SEC_UNIT}\s*)?and|${USD}\s*(?:per\s+${SEC_UNIT}\s*)?(?:to|-|–|—))\s*${USD}(\s*(?:per|for\s+each|a)\s+${SEC_UNIT})?`, "gi"))
@@ -229,9 +237,16 @@ export function readPrice(cover: string, final: boolean): { terms: PriceTerms; e
     if (pairs.length > 1) return { terms: { status: "unclear" }, evidence: null };
   }
   const unit = String.raw`\s*(?:per|for\s+each|a)\s+${SEC_UNIT}`;
-  const sentence = hits(new RegExp(String.raw`(?:offering\s+price|price\s+to\s+(?:the\s+)?public|purchase\s+price|at\s+a\s+(?:fixed\s+)?price|has\s+a\s+price|estimated\s+price)(?:\s+(?!between)[^.$|]{0,110}?)?\s*${USD}(?:${unit})?`, "gi"))
-    // 1株の値段だと言い切れるものだけ: 前後に per share などがある
-    .filter(m => new RegExp(String.raw`per\s+${SEC_UNIT}|each\s+unit|per\s+${SEC_UNIT}`, "i").test(t.slice(Math.max(0, m.index! - 40), m.index! + m[0].length + 25)));
+  const near = (m: RegExpMatchArray) => new RegExp(String.raw`per\s+${SEC_UNIT}|each\s+unit`, "i").test(t.slice(Math.max(0, m.index! - 40), m.index! + m[0].length + 25));
+  // 公開価格だと書いてある文。値引き・手数料の額（"less a concession of $0.42"）は外す
+  const strong = hits(new RegExp(String.raw`(?:offering\s+price|price\s+to\s+(?:the\s+)?public|has\s+a\s+price|estimated\s+price)(?:\s+(?!between)[^.$|]{0,110}?)?\s*${USD}(?:${unit})?`, "gi"))
+    .filter(near)
+    .filter(m => !/less|discount|concession|below|in\s+excess|warrant|exercis/i.test(m[0].slice(0, m[0].search(/\$/))));
+  // 「at a price of $X per share」だけの文は、私募・行使価格・買収の値段にも使われるので、公開価格の文がないときだけ、そうでない前後のものを使う
+  const weak = hits(new RegExp(String.raw`at\s+a\s+(?:fixed\s+)?price\s+of\s+${USD}${unit}`, "gi")).filter(
+    m => !/warrant|exercis|private|placement|founder|sponsor|loan|merger|acquisition|consideration|accredited|class\s+b|option|convert|previous|issued/i.test(t.slice(Math.max(0, m.index! - 200), m.index! + m[0].length + 60)),
+  );
+  const sentence = strong.length ? strong : weak;
   const table = hits(new RegExp(String.raw`(?:public\s+offering\s+price|offering\s+price|price\s+to\s+(?:the\s+)?public)[^$]{0,40}${USD}\s*(?:US|U\.S\.)?\$\s?([\d,]{6,})`, "gi"));
   const prices = uniq([...sentence, ...table].map(m => num(m[1])).filter((v): v is number => v !== null && v > 0 && v < 5000));
   const first = [...sentence, ...table][0];
@@ -240,7 +255,16 @@ export function readPrice(cover: string, final: boolean): { terms: PriceTerms; e
   const tp = uniq(table.map(m => num(m[1])));
   if (final && tp.length === 1 && tp[0]) return { terms: { status: "final", price: tp[0] }, evidence: around(table[0].index!, table[0][0].length) };
   if (prices.length > 1) return { terms: { status: "unclear" }, evidence: null };
+  // 題名の下に「$23.00 per share」とだけ書く表紙
+  const line = final ? uniq([...cover.slice(0, 3000).matchAll(new RegExp(String.raw`(?:^|\n)${USD}${unit}\s*(?=\n|$)`, "gi"))].map(m => num(m[1]))) : [];
+  if (line.length === 1 && line[0]) return { terms: { status: "final", price: line[0] }, evidence: null };
   return { terms: { status: "not_set" }, evidence: null };
+}
+
+/** 表紙で公開価格が読めない目論見書だけ: 本文の「initial public offering price of $X per share」が1通りならそれ */
+export function finalPriceInBody(text: string): number | null {
+  const v = uniq([...flat(text).matchAll(new RegExp(String.raw`(?<!assumed\s)(?:initial\s+)?public\s+offering\s+price\s+(?:of|is)\s+${USD}\s*per\s+${SEC_UNIT}`, "gi"))].map(m => num(m[1])));
+  return v.length === 1 && v[0] ? v[0] : null;
 }
 
 export type Security = "common_shares" | "ordinary_shares" | "ads" | "units" | "shares";
@@ -268,7 +292,7 @@ export function readSize(cover: string): Size {
   const cands = uniq([title ? num(title[1]) : null, sum ?? (holders ? null : company?.n ?? null), sum || holders ? null : ipoOf?.n ?? null].filter((v): v is number => v !== null));
   const total = cands.length === 1 ? cands[0] : null;
   const kinds = [title ? title[0] : "", company?.kind ?? "", ipoOf?.kind ?? ""].filter(Boolean);
-  const overV = uniq(over);
+  const overV = uniq(over).filter(v => total === null || v! < total);
   return {
     security: kinds.length ? (kinds.map(securityOf).find(k => k !== "shares") ?? "shares") : null,
     total,
@@ -281,10 +305,11 @@ export function readSize(cover: string): Size {
 export const EXCHANGES = ["Nasdaq", "NYSE", "NYSE American", "NYSE Arca", "NYSE Texas", "Cboe", "Texas Stock Exchange"] as const;
 export type Listing = { exchange: (typeof EXCHANGES)[number] | null; tier: string | null; symbol: string | null; approved: boolean };
 
+const NOT_SYMBOL = new Set(["NYSE", "THE", "AND", "OR", "OTC", "TSX", "TSXV", "ASX", "AIM", "LSE", "CSE", "FSE"]);
 /** 上場を申請した市場と銘柄記号（表紙の「list」「symbol」のある文だけを見る） */
 export function readListing(cover: string): Listing {
   const t = flat(cover);
-  const sents = t.split(/(?<=[a-z”"’)\]]\.|\.[”"])\s+(?=[A-Z“])/).filter(s => /\blist(?:ed|ing)?\b|\bquot(?:ed|ation)\b|\bsymbols?\b/i.test(s) && !/exchange act|listed below|listed in/i.test(s));
+  const sents = t.split(/(?<=[a-z”"’)\]]\.|\.[”"])\s+(?=[A-Z“])/).filter(s => /\blist(?:ed|ing)?\b|\bquot(?:ed|ation)\b|\bsymbols?\b/i.test(s) && !/listed below/i.test(s));
   const out: Listing = { exchange: null, tier: null, symbol: null, approved: false };
   for (const s of sents) {
     if (!out.exchange) {
@@ -302,9 +327,9 @@ export function readListing(cover: string): Listing {
     }
     if (!out.symbol) {
       const m = /symbols?\s*:?\s*[“"‘']\s*\[?([A-Z]{1,5}(?:[.\/][A-Z]{1,2})?)\]?\s*[,.]?\s*[”"’']/.exec(s);
-      if (m) out.symbol = m[1];
+      if (m && !NOT_SYMBOL.has(m[1])) out.symbol = m[1];
     }
-    if (out.exchange && /(?:has|have)\s+been\s+(?:approved|authorized|cleared)|approved\s+(?:for\s+listing|to\s+list)/i.test(s)) out.approved = true;
+    if (out.exchange && !out.approved && /(?:has|have)\s+been\s+(?:approved|authorized|cleared)|approved\s+(?:for\s+listing|to\s+list)/i.test(s)) out.approved = true;
   }
   return out;
 }
@@ -320,15 +345,18 @@ export const SHOWN: Kind[] = ["ipo", "spac", "direct_listing", "unlisted"];
 export function classify(cover: string, sub: Pick<Submissions, "sic" | "name">, listing: Listing): Kind {
   const t = flat(cover);
   const head = t.slice(0, 9000);
-  if (sub.sic === "6770" || /blank\s+check\s+company/i.test(head)) return /trust\s+account|business\s+combination/i.test(t) && /\bunits?\b/i.test(t) ? "spac" : "other";
+  if (sub.sic === "6770" || /blank\s+check\s+company/i.test(head)) return /trust\s+account|business\s+combination/i.test(t) ? "spac" : "other"; // 株だけを売る SPAC もあるのでユニットは条件にしない
   if (sub.sic === "6221" || (/net\s+asset\s+value|\bNAV\b/.test(t) && /authorized\s+participants?|baskets?|creation\s+units?|the\s+(?:trust|fund)\b/i.test(t)) || /\b(?:annuity|annuities|index-linked)\b/i.test(head)) return "fund";
   if (/\bnotes\s+due\b|aggregate\s+principal\s+amount/i.test(head) && !/initial\s+public\s+offering/i.test(t)) return "other";
-  const noMarket = /(?:there\s+(?:has\s+been|is|was)|has\s+(?:not\s+)?been)\s+(?:currently\s+|presently\s+)?no\s+(?:established\s+|active\s+|prior\s+)?(?:public\s+)?(?:trading\s+)?market|not\s+(?:currently\s+)?(?:been\s+)?(?:any\s+)?(?:a\s+)?public\s+(?:trading\s+)?market|no\s+public\s+market/i.test(t);
+  const noMarket = /(?:there\s+(?:has\s+been|is|was)|has\s+(?:not\s+)?been)\s+(?:currently\s+|presently\s+)?no\s+(?:established\s+|active\s+|prior\s+)?(?:public\s+)?(?:trading\s+)?market|not\s+(?:currently\s+)?(?:been\s+)?(?:any\s+)?(?:a\s+)?public\s+(?:trading\s+)?market|\bno\s+(?:established\s+|active\s+|prior\s+|current\s+)?(?:public|trading)\s+(?:trading\s+)?market/i.test(t);
   const direct = /direct\s+listing/i.test(t) && /registered\s+(?:stock|share|security)holders|selling\s+(?:stock|share|security)holders/i.test(t) && !/underwrit(?:ers?|ing)\s+(?:discounts?|have\s+agreed|are\s+offering)/i.test(t);
   if (direct) return "direct_listing";
   const traded = /(?:last|closing)\s+(?:reported\s+)?(?:sales?|sale|bid|trading)\s+price|(?:is|are)\s+(?:currently\s+|presently\s+)?(?:listed|traded|quoted)\s+(?:for\s+trading\s+)?(?:on|under)/i.test(t);
   const ipoWords = /\binitial\s+public\s+offering\b/i.test(t.replace(/(?:completion|closing|consummation|following|after|since)\s+(?:of\s+)?(?:our|the|its)\s+initial\s+public\s+offering/gi, " "));
   const resale = /selling\s+(?:stock|share|security)holders?|resale\s+(?:stock|share)holders?/i.test(t) && /\bresale\b|may\s+(?:offer|sell|resell)|from\s+time\s+to\s+time/i.test(t);
+  // 国外（豪州・カナダなど）では取引されていて、米国では初めて公募・上場する会社は ipo
+  const tradedInUs = /(?:is|are)\s+(?:currently\s+|presently\s+)?(?:listed|traded|quoted)\s+(?:for\s+trading\s+)?(?:on|under)\s+(?:the\s+|The\s+)?(?:Nasdaq|NYSE|New\s+York|Cboe)/i.test(t);
+  if (traded && !noMarket && !tradedInUs && ipoWords && listing.exchange) return "ipo";
   if (traded && !noMarket) return resale && !/we\s+are\s+offering/i.test(t) ? "resale" : "follow_on";
   if (resale && !ipoWords && !/we\s+are\s+(?:offering|selling)/i.test(t)) return "resale";
   if (!ipoWords && !noMarket) return "other";
@@ -376,6 +404,7 @@ export function readUnderwriters(cover: string): string[] {
     for (const cell of l.split("|")) {
       const c = cell.trim().replace(/\s+/g, " ").replace(/^\W+|[\s,;*†]+$/g, "");
       if (c.length < 3 || c.length > 60 || ROLE.test(c) || DATE_RE.test(c)) continue;
+      if (/^[a-z]/.test(c) || /alphabetical/i.test(c)) continue;
       if (!/[A-Za-z]{2}/.test(c) || /\$|%|\d{3,}/.test(c)) continue;
       if (/\b(?:we|our|you|shares?|units?|offering|price|proceeds|expect|deliver|payment|prospectus|purchase|securities act|commission|discounts?|per|total|before|expenses|page|dated?|investing|risk|see|neither|approved|this|subject|completion|preliminary)\b/i.test(c) && !/(?:Securities|Capital|Partners|Markets|LLC|Inc\.?)$/.test(c)) continue;
       if (c.split(" ").length > 8) continue;
@@ -421,19 +450,30 @@ export type DocFacts = {
 
 export function readDoc(html: string, meta: { acc: string; form: string; date: string }, sub: Pick<Submissions, "sic" | "name">): DocFacts {
   const text = htmlToText(html);
-  const cover = coverOf(text);
   const final = PRICED.has(meta.form);
+  const cover = coverOf(text, final);
   const c = cover ?? "";
   const listing = readListing(c);
-  const price = readPrice(c, final);
+  const kind = cover ? classify(c, sub, listing) : "other";
+  let price = readPrice(c, final);
+  if (final && price.terms.status === "not_set") {
+    const p = finalPriceInBody(text);
+    if (p !== null) price = { terms: { status: "final", price: p }, evidence: null };
+  }
+  const size = readSize(c);
+  if (kind === "direct_listing") {
+    // 直接上場に公募価格はない。株数は株主の売出し登録分
+    price = { terms: { status: "not_set" }, evidence: null };
+    size.byCompany = null;
+  }
   const dates = final ? readDates(c) : { prospectusDate: null, deliveryDate: null };
   return {
     ...meta,
     cover: cover !== null,
-    kind: cover ? classify(c, sub, listing) : "other",
+    kind,
     price: price.terms,
     priceEvidence: price.evidence,
-    size: readSize(c),
+    size,
     listing,
     underwriters: cover ? readUnderwriters(c) : [],
     lockupDays: readLockup(text),
@@ -523,9 +563,8 @@ export function buildDeal(sub: Submissions, r: Registration, docs: Record<string
   const regDocs = order.filter(d => !PRICED.has(d.form));
   const final = PRICED.has(top.form) ? top : null;
   const latestReg = regDocs[0] ?? null;
-  // 種類は届出の表紙で決める（424B4 の表紙も同じ言い方だが、届出のほうが上場の申請をはっきり書く）。届出を読めていなければ 424B4
-  const kinds = order.map(d => d.kind);
-  const kind = kinds.find(k => k === "ipo" || k === "spac" || k === "direct_listing") ?? kinds[0];
+  // 種類はいちばん新しい書類で決める（途中で上場をやめて自社での小さな公募に変える会社がある）。表紙から決めきれないときだけ1つ前
+  const kind = (order.find(d => d.kind !== "other") ?? top).kind;
   const history = regDocs
     .filter(d => d.price.status === "range")
     .reverse()
@@ -541,14 +580,16 @@ export function buildDeal(sub: Submissions, r: Registration, docs: Record<string
   const basis = finalPrice !== null ? finalPrice : final ? null : range ? (range.low + range.high) / 2 : expected;
   const date = (t: EventType) => r.events.filter(e => e.event === t).at(-1)?.date ?? null;
   const rangeAt = regDocs.filter(d => d.price.status === "range" || d.price.status === "expected").at(-1)?.date ?? null;
+  // 取引所のない公募に変わった会社に、前の届出の市場・記号を付けない
+  const same = order.filter(d => d.kind === kind || d.kind === "other");
   const pick = <T,>(f: (d: DocFacts) => T | null): T | null => {
-    for (const d of order) {
+    for (const d of same) {
       const v = f(d);
       if (v !== null && !(Array.isArray(v) && !v.length)) return v;
     }
     return null;
   };
-  const listed = order.find(d => d.listing.exchange)?.listing ?? null;
+  const listed = same.find(d => d.listing.exchange)?.listing ?? null;
   const last = r.events.at(-1)!;
   const pricedAt = final ? (final.prospectusDate ?? date("priced")) : date("priced");
   const withdrawnAt = stage === "withdrawn" ? date("withdrawal_requested") : null;

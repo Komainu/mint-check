@@ -7,11 +7,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  buildDeal, classify, coverOf, htmlToText, readDates, readDoc, readListing, readLockup, readPrice, readSize, readSubmissions, readUnderwriters, registrations, stageOf, vsRange,
+  buildDeal, classify, coverOf, finalPriceInBody, htmlToText, readDates, readDoc, readListing, readLockup, readPrice, readSize, readSubmissions, readUnderwriters, registrations, stageOf, vsRange,
   type Brief, type Deal, type DocFacts, type PipelineMeta, type Submissions,
 } from "../lib/products/us-ipo-pipeline/parse";
 import { parseSince, runUsIpo, runUsIpoSample, setUsIpoLoader, usIpoPipeline } from "../lib/products/us-ipo-pipeline/product";
-import { emptyState, enqueue, migrate, PARSER, parseCurrent, parseMaster, quartersOf, readCompany, slim, writePipeline, type Fetcher, type State } from "./us-ipo-sync";
+import { emptyState, enqueue, mainDocument, migrate, PARSER, parseCurrent, parseMaster, quartersOf, readCompany, slim, writePipeline, type Fetcher, type State } from "./us-ipo-sync";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -141,6 +141,26 @@ async function main() {
   eq("直接上場", kind("This prospectus relates to the registered stockholders identified in this prospectus. This is a direct listing of our Class A common stock on the New York Stock Exchange under the symbol “DIRX”. Prior to the listing, no public market existed."), "direct_listing");
   eq("売出しの目論見書が付いた新規上場", kind("This is an initial public offering of shares of common stock of EIR. We intend to apply to list our common stock on the NYSE American. Prior to this offering there has been no public market. The selling stockholders may sell shares from time to time."), "ipo");
 
+  // 5b. 12/25 に実際の書類で見つかった取り違え（文は実物の言い方）
+  const spacCover = "Each unit has an offering price of $10.00 and consists of one Class A ordinary share and one-half of one redeemable warrant. Each whole warrant entitles the holder thereof to purchase one Class A ordinary share at a price of $8.00 per share. Our sponsor will purchase private units at a price of $10.05 per unit for an aggregate purchase price of $5,975,000. The purchase price per Class B ordinary share was $0.003.";
+  eq("SPAC: 行使価格や私募の値段と混ざらない", readPrice(spacCover, true).terms, { status: "final", price: 10 });
+  eq("SPAC の見出し Price to the Public", readPrice("Price to the Public | $10.00 | $360,000,000\nUnderwriting commissions(1) | $0.58 | $20,500,000", true).terms, { status: "final", price: 10 });
+  eq("私募の値段は公開価格にしない", pr("We issued Preferred Shares to accredited investors in a private placement at a price of $8.00 per share."), { status: "not_set" });
+  eq("買収の値段は公開価格にしない", pr("adjustments related to the Merger with Primary Bank at a price of $31.00 per share for the stock Merger consideration"), { status: "not_set" });
+  eq("購入価格の計算は公開価格にしない", pr("the lowest implied cash and fair-value purchase price was approximately $0.29 per share"), { status: "not_set" });
+  eq("自社での公募の固定価格", pr("We are offering 300,000 Class A Ordinary Shares at a price of $1.00 per Class A Ordinary Share on a self-underwritten basis."), { status: "expected", price: 1 });
+  eq("題名の下の値段だけの行", readPrice("43,478,261 Shares\nJersey Mike’s Subs Inc.\nClass A Common Stock\n$23.00 per share\nThis is the initial public offering", true).terms, { status: "final", price: 23 });
+  eq("値引きの額は値段にしない", pr("dealers at the initial public offering price less a concession of $0.42 per share", true), { status: "not_set" });
+  eq("Offered Shares", pr("initial public offering price for our Offered Shares will be between $6.00 and $8.00 per Offered Share."), { status: "range", low: 6, high: 8 });
+  eq("本文の公開価格（1通りのときだけ）", [finalPriceInBody("assumes the initial public offering price of $17.50 per share of our common stock; and an initial public offering price of $17.50 per share"), finalPriceInBody("initial public offering price of $17.50 per share; public offering price of $18.00 per share")], [17.5, null]);
+  expect("「Filed Pursuant to 424(b)(4)」（Rule なし）でも表紙", coverOf("PROSPECTUS | Filed Pursuant to 424(b)(4)\n6,250,000 Shares\nCommon Stock", true)?.includes("6,250,000 Shares") === true);
+  eq("株だけの SPAC", kind("Fairmount is a blank check company. We are offering 7,500,000 Class A ordinary shares at $10.00 per share. We will have 24 months to complete our initial business combination. listed on Nasdaq under the symbol “FFM”.", { sic: "6770", name: "x" }), "spac");
+  eq("国外で取引され、米国では初めての公募", kind("This is our initial public offering in the United States. Our common shares are listed on the TSX Venture Exchange under the symbol “LIB”. The last reported sale price was C$9.10. We have applied to list our common shares on Nasdaq under the symbol “LSTM”."), "ipo");
+  eq("NYSE の記号（PORT.U,）", readListing("Our units have been approved for listing on NYSE under the symbol “PORT.U,” and will begin trading."), { exchange: "NYSE", tier: null, symbol: "PORT.U", approved: true });
+  eq("アルファベット順の断り書きは引受会社ではない", readUnderwriters("The underwriters expect to deliver the ADSs on or about July 13, 2026.\n(in alphabetical order)\nGlobal Coordinators\nBofA Securities | Citigroup\nThe date of this prospectus is July 9, 2026"), ["BofA Securities", "Citigroup"]);
+  const idx = `<table><tr><th>Seq</th></tr><tr><td>1</td><td>S-1</td><td><a href="/ix?doc=/Archives/edgar/data/1/2/d38775ds1.htm">d38775ds1.htm</a> iXBRL</td><td>S-1</td><td>1</td></tr><tr><td>9</td><td>FEES</td><td><a href="/Archives/edgar/data/1/2/fees.htm">fees.htm</a></td><td>EX-FILING FEES</td><td>1</td></tr></table>`;
+  eq("提出の目次から本体", [mainDocument(idx, "S-1"), mainDocument(idx, "S-1/A")], ["d38775ds1.htm", null]);
+
   // 6. 段階
   const full = readSubmissions(raw(QROWS));
   const regs = registrations(full);
@@ -162,6 +182,9 @@ async function main() {
   const two = registrations(readSubmissions(raw([["S-1", "2026-10-01", "2026-10-01T12:00:00.000Z", "333-300000", "0000000000-26-300000"], ...QROWS])));
   expect("上場後の新しい S-1 は別の登録で、前から開示の印", two.length === 2 && !two[0].alreadyReporting && two[1].alreadyReporting);
   expect("8-A12B は前の登録にだけ付く", two[1].events.every(e => e.event !== "exchange_registration"));
+
+  const late = registrations(readSubmissions(raw([["EFFECT", "2026-10-28", "2026-10-28T04:15:00.000Z", "333-295701", "9999999995-26-009999"], rw("424B4", "2026-09-10"), rw("S-1/A", "2026-09-01"), ...QROWS])))[0];
+  eq("値決めの後の効力発生・別の目論見書は入れない", late.events.at(-1)!.acc, "0001628280-26-041003");
 
   // 7. 1社の読み取りからまとめまで（取得は代役）
   const pages: Record<string, string> = {
@@ -186,6 +209,23 @@ async function main() {
   const r2 = await readCompany("0002110105", {}, fetcher(upto("0001628280-26-037917")), now);
   const d2 = buildDeal(r2.sub, r2.regs[0], r2.docs, "")!;
   eq("値決め前: 規模は仮条件の真ん中", [d2.stage, d2.price.status, d2.price.final, d2.dealSizeUsd, d2.dealSizeBasis, d2.pricedAt], ["price_range", "range", null, 1_330_000_000, "range_midpoint", null]);
+  // 主な書類が手数料の別紙のとき
+  const feeRows = QROWS.map(x => [...x] as typeof x);
+  const feeSub = { ...raw(feeRows) };
+  feeSub.filings.recent.primaryDocument = feeRows.map(x => (x[0] === "S-1/A" ? "ex-filingfees.htm" : `${x[4]}.htm`));
+  const feeCalls: string[] = [];
+  const rf = await readCompany("0002110105", {}, {
+    json: async () => feeSub,
+    text: async u => {
+      feeCalls.push(u);
+      const a = /\/(\d{18})\//.exec(u)![1].replace(/^(\d{10})(\d{2})(\d{6})$/, "$1-$2-$3");
+      return u.endsWith("-index.htm") ? `<tr><td>1</td><td>x</td><td><a href="/Archives/x/main.htm">main.htm</a></td><td>S-1/A</td><td>1</td></tr>` : pages[a];
+    },
+  }, now);
+  expect("別紙は読まず、目次から本体を読む", !feeCalls.some(u => u.includes("filingfees")) && buildDeal(rf.sub, rf.regs[0], rf.docs, "")!.price.history.length === 2);
+  const gone: Record<string, DocFacts> = { ...r.docs, "0001628280-26-041003": { ...r.docs["0001628280-26-041003"], kind: "unlisted", listing: { exchange: null, tier: null, symbol: null, approved: false } } };
+  const dg = buildDeal(r.sub, r.regs[0], gone, "")!;
+  eq("上場をやめて小さな公募に変えた会社", [dg.kind, dg.exchange, dg.symbol], ["unlisted", null, null]);
   const noPrice: Record<string, DocFacts> = { ...r.docs, "0001628280-26-041003": { ...r.docs["0001628280-26-041003"], price: { status: "not_set" } } };
   const d3 = buildDeal(r.sub, r.regs[0], noPrice, "")!;
   eq("公開価格が読めなければ空（仮条件で埋めない）", [d3.price.final, d3.price.vsRange, d3.dealSizeUsd, d3.price.low], [null, null, null, 50]);
@@ -205,7 +245,7 @@ async function main() {
   s0.tracked["0000000006"] = { sub: full, docs: {} };
   const row1 = (cik: string, form: string) => ({ cik, form, date: "2026-06-01" });
   enqueue(s0, [...rows, row1("0000000005", "S-1/A"), row1("0000000006", "EFFECT"), row1("0000000007", "EFFECT"), row1("0000000008", "RW")]);
-  eq("順番待ち: 新しい S-1・追っている会社の書類・取り下げだけ", Object.keys(s0.queue), ["0002110105", "0000000006", "0000000008"]);
+  eq("順番待ち: 新しい S-1・知らない会社の値決め・追っている会社の書類・取り下げ", Object.keys(s0.queue), ["0002110105", "0000001000", "0000000006", "0000000008"]);
   enqueue(s0, [row1("0000000005", "F-1")]);
   expect("外した会社も新しい届出なら読み直す", "0000000005" in s0.queue);
   eq("四半期（年またぎ）", quartersOf(Date.parse("2027-01-05T00:00:00Z"), 180), ["2027/QTR1", "2026/QTR4", "2026/QTR3"]);
@@ -230,7 +270,7 @@ async function main() {
   const lateDeals = writePipeline(dir, other, Date.parse("2027-02-01T00:00:00Z")).deals;
   expect("180日動きがなければ外れる", lateDeals.length === 0 && other.skipped["0002110105"] === "none");
   const mig = migrate({ ...emptyState(), parser: PARSER - 1, tracked: { "0002110105": { sub: r.sub, docs: r.docs } }, changed: { a: ["x", "y"] } });
-  expect("読み方が変われば読み直し、時刻の記録は残す", mig.parser === PARSER && "0002110105" in mig.queue && Object.keys(mig.tracked["0002110105"].docs).length === 0 && mig.changed.a[1] === "y");
+  expect("読み方が変われば読み直し、時刻の記録は残す", mig.parser === PARSER && !mig.seeded && "0002110105" in mig.queue && Object.keys(mig.tracked["0002110105"].docs).length === 0 && mig.changed.a[1] === "y");
   rmSync(dir, { recursive: true, force: true });
 
   // 10. 窓口

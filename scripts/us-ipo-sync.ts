@@ -10,11 +10,11 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  AMENDED, briefOf, buildDeal, docsToRead, docUrl, INITIAL, readDoc, readSubmissions, registrations, SHOWN, SOURCE, WATCH,
-  type Deal, type DocFacts, type PipelineMeta, type Registration, type Submissions,
+  AMENDED, briefOf, buildDeal, docsToRead, docUrl, indexUrl, INITIAL, htmlToText, coverOf, PRICED, readDoc, readSubmissions, registrations, SHOWN, SOURCE, WATCH,
+  type Deal, type DealEvent, type DocFacts, type PipelineMeta, type Registration, type Submissions,
 } from "../lib/products/us-ipo-pipeline/parse";
 
-export const PARSER = 1;
+export const PARSER = 2; // 2: 12/25 に実際の書類807社で確かめて直した（手数料の別紙・SPAC・種類・値決め後の書類）
 export const WINDOW_DAYS = 180;
 const MAX_COMPANIES = 2000; // 1回に読む会社の数（ふつうは時間の上限が先に来る）
 const TIME_BUDGET_MS = 22 * 60_000;
@@ -74,7 +74,7 @@ export function enqueue(state: State, rows: IndexRow[]): number {
   for (const r of rows) {
     const known = state.tracked[r.cik];
     const skipped = state.skipped[r.cik];
-    const want = known ? true : skipped ? INITIAL.has(r.form) : INITIAL.has(r.form) || AMENDED.has(r.form) || r.form === "RW";
+    const want = known ? true : skipped ? INITIAL.has(r.form) : INITIAL.has(r.form) || AMENDED.has(r.form) || PRICED.has(r.form) || r.form === "RW";
     if (!want) continue;
     if (!(r.cik in state.queue)) n++;
     state.queue[r.cik] = 0;
@@ -95,18 +95,45 @@ export function slim(sub: Submissions): Submissions {
 
 export type Fetcher = { json: (url: string) => Promise<any>; text: (url: string, maxBytes?: number) => Promise<string> };
 
+/** 提出の目次（-index.htm）の表から、種類（Type）が書類の様式と同じ本体のファイル名 */
+export function mainDocument(html: string, form: string): string | null {
+  for (const tr of html.split(/<tr\b/i).slice(1)) {
+    const td = [...tr.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m => m[1]);
+    if (td.length < 4 || td[3].replace(/<[^>]*>/g, "").trim() !== form) continue;
+    const name = /href="[^"]*\/([^"\/]+\.(?:htm|html|txt))"/i.exec(td[2])?.[1];
+    if (name) return name;
+  }
+  return null;
+}
+
 /** 1社を読む。書類が1通でも読めなければ例外（次の回に回す）。読めた分は docs に残る */
-export async function readCompany(cik: string, prevDocs: Record<string, DocFacts>, f: Fetcher, now: number): Promise<{ sub: Submissions; docs: Record<string, DocFacts>; regs: Registration[] }> {
+export async function readCompany(cik: string, prevDocs: Record<string, DocFacts>, f: Fetcher, now: number, onText?: (e: DealEvent, doc: string, html: string) => void): Promise<{ sub: Submissions; docs: Record<string, DocFacts>; regs: Registration[] }> {
   const sub = slim(readSubmissions(await f.json(`https://data.sec.gov/submissions/CIK${cik}.json`)));
   const regs = registrations(sub).filter(r => inWindow(r, now));
   const docs: Record<string, DocFacts> = {};
+  const load = async (e: DealEvent): Promise<DocFacts | null> => {
+    if (!e.doc) return null;
+    const meta = { acc: e.acc, form: e.form, date: e.date };
+    const read = async (doc: string) => {
+      const html = await f.text(docUrl(sub.cik, e.acc, doc), MAX_BYTES);
+      onText?.(e, doc, html);
+      return readDoc(html, meta, sub);
+    };
+    // 提出の一覧の「主な書類」が手数料の別紙になっていることがある。そのときは提出の目次から本体を探す
+    const isFee = /fee/i.test(e.doc);
+    const first = isFee ? null : await read(e.doc);
+    if (first?.cover) return first;
+    const main = mainDocument(await f.text(indexUrl(sub.cik, e.acc)), e.form);
+    if (main && main !== e.doc) return read(main);
+    return first ?? { ...readDoc("", meta, sub) };
+  };
   for (const r of regs) {
     if (r.alreadyReporting) continue;
     let n = 0;
     for (const e of docsToRead(r)) {
       if (n >= MAX_DOCS) break;
       const isReg = e.event !== "priced";
-      const d = prevDocs[e.acc] ?? (e.doc ? readDoc(await f.text(docUrl(sub.cik, e.acc, e.doc), MAX_BYTES), { acc: e.acc, form: e.form, date: e.date }, sub) : null);
+      const d = prevDocs[e.acc] ?? (await load(e));
       if (!d) continue;
       docs[e.acc] = d;
       n++;
@@ -188,7 +215,7 @@ export function migrate(state: State): State {
     t.docs = {};
     state.queue[cik] = 0;
   }
-  return { ...state, parser: PARSER };
+  return { ...state, parser: PARSER, seeded: false }; // 180日分の索引も読み直す（拾う書類の決まりも変わりうるため）
 }
 
 export const quartersOf = (now: number, days: number): string[] => {
@@ -292,11 +319,23 @@ async function main() {
   state.days = state.days.sort().slice(-15);
   if (!read) throw new Error("no new-filing list could be read");
 
+  // 作業用の枝で読み方を確かめるときだけ、表紙の文を debug/ に残す（main では残さない。店は読まない）
+  const debugDir = join(dir, "debug");
+  const debug = process.env.US_IPO_DEBUG === "1";
+  if (!debug) rmSync(debugDir, { recursive: true, force: true });
+  else mkdirSync(debugDir, { recursive: true });
+  const onText = debug
+    ? (e: DealEvent, _doc: string, html: string) => {
+        const t = htmlToText(html);
+        writeFileSync(join(debugDir, `${e.acc}.txt`), coverOf(t, PRICED.has(e.form)) ?? `(no cover)\n${t.slice(0, 20_000)}`);
+      }
+    : undefined;
+
   let ok = 0, bad = 0;
   for (const cik of Object.keys(state.queue).slice(0, MAX_COMPANIES)) {
     if (Date.now() - started > TIME_BUDGET_MS) break;
     try {
-      const r = await readCompany(cik, state.tracked[cik]?.docs ?? {}, f, now);
+      const r = await readCompany(cik, state.tracked[cik]?.docs ?? {}, f, now, onText);
       delete state.queue[cik];
       delete state.tracked[cik];
       delete state.skipped[cik];
