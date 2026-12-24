@@ -10,15 +10,16 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  AMENDED, briefOf, buildDeal, docsToRead, docUrl, indexUrl, INITIAL, htmlToText, coverOf, PRICED, readDoc, readSubmissions, registrations, SHOWN, SOURCE, WATCH,
+  AMENDED, briefOf, buildDeal, docsToRead, docUrl, indexUrl, INITIAL, htmlToText, coverOf, PRICED, readDoc, readSubmissions, registrations, REPORTS, SHOWN, SOURCE, WATCH,
   type Deal, type DealEvent, type DocFacts, type PipelineMeta, type Registration, type Submissions,
 } from "../lib/products/us-ipo-pipeline/parse";
 
-export const PARSER = 2; // 2: 12/25 に実際の書類807社で確かめて直した（手数料の別紙・SPAC・種類・値決め後の書類）
+export const PARSER = 3; // 3: 別紙だけの訂正・直接上場・株主の売出し・株数の補い。 2: 12/25 に実際の書類807社で確かめて直した（手数料の別紙・SPAC・種類・値決め後の書類）
 export const WINDOW_DAYS = 180;
 const MAX_COMPANIES = 2000; // 1回に読む会社の数（ふつうは時間の上限が先に来る）
 const TIME_BUDGET_MS = 22 * 60_000;
-const MAX_DOCS = 7; // 1件で読む書類の数（仮条件の推移をさかのぼる）
+const MAX_DOCS = 7; // 1件で読む書類の数（仮条件の推移をさかのぼる）。別紙だけの訂正は数えない
+const MAX_OPEN = 16; // 別紙だけの訂正も含めて、1件で開く書類の数
 const MAX_BYTES = 2_500_000; // 1通で読む大きさ（表紙と売却制限の文まで）
 const MAX_TRIES = 5;
 const DAY = 86_400_000;
@@ -89,7 +90,7 @@ export const inWindow = (r: Registration, now: number) => now - Date.parse(`${la
 /** 覚えておく提出の一覧を小さくする（段階を決めるのに要る書類と、いちばん古い開示書類だけ） */
 export function slim(sub: Submissions): Submissions {
   const keep = sub.filings.filter(f => WATCH.has(f.form) || f.form === "DRS");
-  const firstReport = [...sub.filings].reverse().find(f => /^(10-K|10-KT|10-Q|20-F|40-F|8-K|6-K|N-CSR|N-1A|N-2|497|485BPOS)/.test(f.form));
+  const firstReport = [...sub.filings].reverse().find(f => REPORTS.test(f.form));
   return { ...sub, filings: firstReport ? [...keep, firstReport] : keep };
 }
 
@@ -130,13 +131,14 @@ export async function readCompany(cik: string, prevDocs: Record<string, DocFacts
   for (const r of regs) {
     if (r.alreadyReporting) continue;
     let n = 0;
+    let opened = 0;
     for (const e of docsToRead(r)) {
-      if (n >= MAX_DOCS) break;
+      if (n >= MAX_DOCS || opened++ >= MAX_OPEN) break;
       const isReg = e.event !== "priced";
       const d = prevDocs[e.acc] ?? (await load(e));
       if (!d) continue;
       docs[e.acc] = d;
-      n++;
+      if (d.cover) n++;
       if (!isReg || !d.cover) continue;
       // 店に出さない種類は1通で足りる。出す種類は、値段の記載がなくなるまでさかのぼる（仮条件の推移）
       if (!SHOWN.includes(d.kind) || d.price.status === "not_set") break;

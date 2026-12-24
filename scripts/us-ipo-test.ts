@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  buildDeal, classify, coverOf, finalPriceInBody, htmlToText, readDates, readDoc, readListing, readLockup, readPrice, readSize, readSubmissions, readUnderwriters, registrations, stageOf, vsRange,
+  buildDeal, classify, coverOf, finalPriceInBody, htmlToText, listingInBody, readDates, readDoc, readListing, readLockup, readPrice, readSize, readSubmissions, readUnderwriters, registrations, sizeInBody, stageOf, vsRange,
   type Brief, type Deal, type DocFacts, type PipelineMeta, type Submissions,
 } from "../lib/products/us-ipo-pipeline/parse";
 import { parseSince, runUsIpo, runUsIpoSample, setUsIpoLoader, usIpoPipeline } from "../lib/products/us-ipo-pipeline/product";
@@ -131,6 +131,11 @@ async function main() {
 
   // 5. 種類（S-1・F-1 は新規上場以外にも使う）
   const kind = (s: string, sub = QNT) => classify(s, sub, readListing(s));
+  eq("引受のない売出し登録と同時の上場は direct_listing", kind("This prospectus relates to the registration of the resale of up to 7,074,016 shares by shareholders identified in this prospectus (the “Registered Shareholders”). Unlike an initial public offering, the resale is not being underwritten by any investment bank. No established public trading market currently exists. Our common stock has been approved for listing on Nasdaq under the symbol “GBC.”"), "direct_listing");
+  eq("市場のない株主の売出しは resale", kind("This prospectus relates to the resale from time to time of up to 821,917 shares which may be offered by the selling shareholders. Unlike an initial public offering, the resale is not being underwritten. There is no public market for our shares."), "resale");
+  eq("株主に買う権利を配る募集は other", kind("We are distributing non-transferable subscription rights to purchase Class A shares (the “Rights Offering”). There is no public market for our shares. We have applied to list them on NYSE Texas under the symbol “PBT”."), "other");
+  eq("国外で取引中の会社の米国初の上場は ipo", kind("We are offering 1,154,000 American Depositary Shares. We intend to apply to have the ADSs listed on the NYSE American exchange, under the symbol “STNF”. Our ordinary shares are admitted to trading on the BME Growth market."), "ipo");
+  eq("ナスダックで取引中の会社の公募は follow_on", kind("We are offering 125,000 Class A Ordinary Shares. Our Class A Ordinary Shares currently trade on The Nasdaq Capital Market under the symbol “NIVF.” The last reported closing price was $0.3448. We have applied to list the new shares on Nasdaq."), "follow_on");
   eq("新規上場", kind(c424), "ipo");
   eq("SPAC", kind("SCAT is a blank check company incorporated in the Cayman Islands. This is an initial public offering of our securities. Each unit has a price of $10.00. We have applied to list our units on Nasdaq under the symbol “SCATU”. Funds will be placed in a trust account for our initial business combination."), "spac");
   eq("売出しの登録", kind("This prospectus relates to the resale from time to time by the selling stockholders of up to 5,000,000 shares of common stock. Our common stock is listed on the Nasdaq Capital Market under the symbol “OLD”. The last reported sale price was $3.10."), "resale");
@@ -153,6 +158,22 @@ async function main() {
   eq("値引きの額は値段にしない", pr("dealers at the initial public offering price less a concession of $0.42 per share", true), { status: "not_set" });
   eq("Offered Shares", pr("initial public offering price for our Offered Shares will be between $6.00 and $8.00 per Offered Share."), { status: "range", low: 6, high: 8 });
   eq("本文の公開価格（1通りのときだけ）", [finalPriceInBody("assumes the initial public offering price of $17.50 per share of our common stock; and an initial public offering price of $17.50 per share"), finalPriceInBody("initial public offering price of $17.50 per share; public offering price of $18.00 per share")], [17.5, null]);
+  // 12/25 に2回目の読み取りで見つかったもの
+  expect("別紙だけの訂正（Part II の「filed pursuant to Rule 424」）は表紙ではない", coverOf("As filed with the SEC\nPART II\nINFORMATION NOT REQUIRED IN PROSPECTUS\nany preliminary prospectus or prospectus of the undersigned registrant relating to the offering required to be filed pursuant to Rule 424;") === null);
+  expect("文中の「subject to completion of …」は表紙の印ではない", !coverOf(`PROSPECTUS\n1,000 Shares\n${"Our bank. ".repeat(80)}\nWe expect our stock will be listed on Nasdaq, subject to completion of the conversion.`)?.startsWith("Our bank"));
+  expect("つづりの誤り（SUBJET TO COMPLETION）でも表紙", coverOf("Cover\nThe information in this prospectus is not complete and may be changed.\nPRELIMINARY PROSPECTUS\nSUBJET TO COMPLETION, DATED AUGUST 11, 2025\n1,250,000 Shares")?.includes("1,250,000 Shares") === true);
+  const tail = coverOf(`Form S-1\nPROSPECTUS\nLuvulis Corp\n4,000,000 Shares at $0.03 per share\n${"Our stock is risky. ".repeat(60)}\nSUBJECT TO COMPLETION, DATED July 7, 2026\n5\nTABLE OF CONTENTS\nPROSPECTUS SUMMARY | 7`)!;
+  expect("印が表紙の最後にある書類は題名までさかのぼる", tail.includes("4,000,000 Shares at $0.03") && !tail.includes("SUMMARY"));
+  eq("題名が元の株で売るのが ADS のときは ADS の数", readSize("17,790,000 Common Shares\nRepresented by American Depositary Shares\nWe are offering 177,900,000 ADSs. Each ADS represents one-tenth of a share."), { security: "ads", total: 177_900_000, byCompany: 177_900_000, byHolders: null, overallotment: null });
+  eq("役員の新株予約権は追加の売出しではない", readSize("7,500,000 Shares\nWe are offering 7,500,000 shares. Each director gets a one-time grant of a 10-year option to acquire 10,000 Class A ordinary shares from the underwriting date.").overallotment, null);
+  eq("引用符のない記号", readListing("We have applied to list our units on The Nasdaq Global Market, or Nasdaq, under the symbol IPHXU, on or promptly after the date of this prospectus.").symbol, "IPHXU");
+  eq("空欄の記号は null", readListing("We have applied to list our units on Nasdaq under the symbol “[●]” on the date of this prospectus.").symbol, null);
+  eq("本文の市場と記号", (l => [l?.exchange, l?.symbol])(listingInBody("THE OFFERING\nWe have been approved to list our units on Nasdaq under the symbol “SXGCU”. Our shares will be listed on Nasdaq under the symbols “SXGC” and “SXGCW”.")), ["Nasdaq", "SXGCU"]);
+  eq("本文の市場が2通りなら null", listingInBody("Our stock is listed on Nasdaq under the symbol “AAA”.\nTheir stock is listed on the NYSE under the symbol “BBB”."), null);
+  eq("本文の株数（会社と株主）", sizeInBody("The Offering\nCommon stock offered by us | 10,000,000 shares.\nCommon stock offered by the selling stockholders | 2,500,000 shares\nCommon stock offered by us | 10,000,000 shares"), { security: "shares", total: 12_500_000, byCompany: 10_000_000, byHolders: 2_500_000 });
+  eq("株主の分が読めなければ null", sizeInBody("Common stock offered by us | 10,000,000 shares.\nCommon stock offered by the selling stockholders | shares"), null);
+  eq("つながった引受会社名を分け、見出しは入れない", readUnderwriters("The underwriters expect to deliver the units on or about July 1, 2026.\nSole Book-Running Manager:\nGlobal Leads and Joint Bookrunning Managers\nJ.P. MorganJefferies\nWolfe | Nomura Alliance\nThe date of this prospectus is June 29, 2026"), ["J.P. Morgan", "Jefferies", "Wolfe Nomura Alliance"]);
+  eq("&ocirc; などの文字", htmlToText("<p>Rim&ocirc;n &Eacute;cole &sect;230</p>"), "Rimôn École §230");
   expect("「Filed Pursuant to 424(b)(4)」（Rule なし）でも表紙", coverOf("PROSPECTUS | Filed Pursuant to 424(b)(4)\n6,250,000 Shares\nCommon Stock", true)?.includes("6,250,000 Shares") === true);
   eq("株だけの SPAC", kind("Fairmount is a blank check company. We are offering 7,500,000 Class A ordinary shares at $10.00 per share. We will have 24 months to complete our initial business combination. listed on Nasdaq under the symbol “FFM”.", { sic: "6770", name: "x" }), "spac");
   eq("国外で取引され、米国では初めての公募", kind("This is our initial public offering in the United States. Our common shares are listed on the TSX Venture Exchange under the symbol “LIB”. The last reported sale price was C$9.10. We have applied to list our common shares on Nasdaq under the symbol “LSTM”."), "ipo");
@@ -185,6 +206,9 @@ async function main() {
 
   const late = registrations(readSubmissions(raw([["EFFECT", "2026-10-28", "2026-10-28T04:15:00.000Z", "333-295701", "9999999995-26-009999"], rw("424B4", "2026-09-10"), rw("S-1/A", "2026-09-01"), ...QROWS])))[0];
   eq("値決めの後の効力発生・別の目論見書は入れない", late.events.at(-1)!.acc, "0001628280-26-041003");
+
+  const lapsed = registrations(readSubmissions(raw([["8-A12B", "2027-02-01", "2027-02-01T10:00:00.000Z", "001-9", "0000000000-27-000001"], ...upto("0001628280-26-039286")])))[0];
+  expect("止まった届出に、半年あとの 8-A12B は付けない", lapsed.events.every(e => e.event !== "exchange_registration"));
 
   // 7. 1社の読み取りからまとめまで（取得は代役）
   const pages: Record<string, string> = {
