@@ -6,6 +6,11 @@ import { createPublicClient, custom, encodeAbiParameters, encodeFunctionData, pa
 import { base } from "viem/chains";
 import { runTokenCheck, formatUnits } from "../lib/products/base-token-check/checks";
 import { baseTokenCheck } from "../lib/products/base-token-check/product";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { baseTokenCheckBatch, makeBatchClient, parseAddresses, runBatch } from "../lib/products/base-token-check-batch/product";
+import { describeTarget } from "../lib/shop/query-log";
+import { readInput } from "../lib/shop/paid-route-core";
 
 let failed = 0;
 const expect = (label: string, ok: boolean) => {
@@ -115,6 +120,76 @@ expect("formatUnits", formatUnits(1234500n, 6) === "1.2345" && formatUnits(0n, 1
 const bad = await baseTokenCheck.run({ address: "nope" });
 expect("不正な住所は 400（課金なし）", bad.status === 400);
 expect("説明文は500字以内、タグ5個以内", baseTokenCheck.description.length <= 500 && baseTokenCheck.tags.length <= 5);
+
+// --- 17号 Base Token Check Batch（2026-12-25、CMD-48）
+console.log("\n## まとめて調べる（Base Token Check Batch）");
+const p1 = parseAddresses(`${MEME}, ${PROXY.toUpperCase().replace("0X", "0x")};${MEME} ${SAFE_TOKEN}`);
+expect("区切り（カンマ・空白・;）を読み、重なりを除く", p1.addresses.length === 3 && p1.bad.length === 0);
+expect("形の誤りは bad に分ける", parseAddresses(`${MEME},0x12,abc`).bad.length === 2);
+expect("1件だけは 400（単品の窓口を案内、課金なし）",
+  (await baseTokenCheckBatch.run({ addresses: MEME })).status === 400);
+expect("同じ住所2回も1件とみなして 400", (await baseTokenCheckBatch.run({ addresses: `${MEME},${MEME.toUpperCase().replace("0X", "0x")}` })).status === 400);
+const eleven = Array.from({ length: 11 }, (_, i) => "0x" + (i + 1).toString(16).padStart(40, "0")).join(",");
+expect("11件は 400（上限10件）", (await baseTokenCheckBatch.run({ addresses: eleven })).status === 400);
+expect("形の誤りが1つでもあれば 400", (await baseTokenCheckBatch.run({ addresses: `${MEME},nope` })).status === 400);
+expect("空は 400", (await baseTokenCheckBatch.run({ addresses: null })).status === 400);
+
+const batch = await runBatch([MEME, PROXY, SAFE_TOKEN, OWNER], client, { sourcify: false, price: "$0.05" });
+expect("4件すべて結果を返す（順番どおり）", batch.count === 4 && batch.succeeded === 4 && batch.results.map(r => r.address.toLowerCase()).join() === [MEME, PROXY, SAFE_TOKEN, OWNER].join());
+const r0 = batch.results[0];
+expect("中身は単品と同じ結果", r0.ok && JSON.stringify({ ...r0.result, checkedAt: "" }) === JSON.stringify({ ...meme, checkedAt: "" }));
+expect("1件あたりの値段 $0.0125", batch.pricing.perToken === "$0.0125" && batch.pricing.price === "$0.05");
+expect("10件なら1件 $0.005", (await runBatch(Array(10).fill(OWNER), client, { sourcify: false })).pricing.perToken === "$0.005");
+
+// 1件だけ RPC が落ちる接続: その件だけ ok:false（理由つき）、ほかは返す
+const flaky = createPublicClient({
+  chain: base,
+  transport: custom({
+    async request(args: { method: string; params: unknown[] }) {
+      if (args.method === "eth_getCode" && String(args.params[0]).toLowerCase() === PROXY) throw new Error("rpc down");
+      return (client.request as unknown as (a: unknown) => Promise<unknown>)(args);
+    },
+  }),
+}) as PublicClient;
+const half = await runBatch([MEME, PROXY], flaky, { sourcify: false });
+expect("落ちた件だけ ok:false と理由", half.succeeded === 1 && half.failed === 1 && !half.results[1].ok && /RPC/.test((half.results[1] as { error: string }).error));
+expect("説明文は500字以内・タグ5個・slug が表示名と合う",
+  baseTokenCheckBatch.description.length <= 500 && baseTokenCheckBatch.tags.length <= 5 && baseTokenCheckBatch.slug === "base-token-check-batch");
+expect("単品の値段は $0.01 のまま、まとめは $0.05", baseTokenCheck.price() === "$0.01" && baseTokenCheckBatch.price() === "$0.05");
+
+// 本物の接続（JSON-RPC の batch）で、10件を読んでも外部への接続が少ないこと（Workers の1リクエストの上限 50 に対して）
+let httpCalls = 0;
+const srv = createServer((req, res) => {
+  let raw = "";
+  req.on("data", c => (raw += c));
+  req.on("end", () => {
+    httpCalls++;
+    const body = JSON.parse(raw);
+    const one = (m: { id: number; method: string }) =>
+      m.method === "eth_getCode" ? { jsonrpc: "2.0", id: m.id, result: "0x6080" }
+        : m.method === "eth_getStorageAt" ? { jsonrpc: "2.0", id: m.id, result: "0x" + "0".repeat(64) }
+          : m.method === "eth_chainId" ? { jsonrpc: "2.0", id: m.id, result: "0x2105" }
+            : { jsonrpc: "2.0", id: m.id, error: { code: 3, message: "execution reverted" } };
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(Array.isArray(body) ? body.map(one) : one(body)));
+  });
+});
+await new Promise<void>(r => srv.listen(0, "127.0.0.1", () => r()));
+const port = (srv.address() as AddressInfo).port;
+const ten = Array.from({ length: 10 }, (_, i) => "0x" + (i + 0x100).toString(16).padStart(40, "0"));
+const real = await runBatch(ten, makeBatchClient(`http://127.0.0.1:${port}`), { sourcify: false });
+srv.close();
+expect(`batch 接続: 10件とも読め、HTTP は ${httpCalls} 回（10件×8回の読み取りをまとめる）`, real.succeeded === 10 && httpCalls > 0 && httpCalls <= 5);
+
+// 売上記録の「照会対象」に件数の印
+expect("照会対象に batch=件数", describeTarget({ addresses: `${MEME},${PROXY}` }) === `batch=2 ${MEME},${PROXY}`);
+expect("単品の照会対象は今までどおり", describeTarget({ address: MEME }) === MEME);
+const posted = await readInput(new Request("https://x.test/api/base-token-check-batch", {
+  method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ addresses: [MEME, PROXY] }),
+}), ["addresses"]);
+expect("POST: 文字列の配列はカンマでつなぐ", !("error" in posted) && posted.addresses === `${MEME},${PROXY}`);
+const mixed = await readInput(new Request("https://x.test/x", { method: "POST", body: JSON.stringify({ addresses: [MEME, 1] }) }), ["addresses"]);
+expect("POST: 文字列以外が混じる配列は読まない", !("error" in mixed) && mixed.addresses === null);
 
 console.log(failed ? `\n${failed} 件失敗` : "\nすべて通過");
 process.exit(failed ? 1 : 0);

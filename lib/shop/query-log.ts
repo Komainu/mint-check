@@ -16,6 +16,12 @@ export function describeTarget(input: Record<string, string | null>): string | n
   const parts: string[] = [];
   for (const [k, v] of Object.entries(input)) {
     if (v == null || v === "") continue;
+    // まとめ照会（Base Token Check Batch）は件数の印 batch=N を先頭に置く（2026-12-25、CMD-48）
+    if (k === "addresses") {
+      const list = v.split(/[\s,;]+/).filter(Boolean);
+      parts.push(`batch=${list.length} ${list.join(",")}`);
+      continue;
+    }
     let value = v.trim().slice(0, 300);
     if (/^https?:\/\//i.test(value)) {
       try {

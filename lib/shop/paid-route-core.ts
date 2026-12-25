@@ -21,7 +21,15 @@ export async function readInput(
     const b = body as Record<string, unknown>;
     for (const k of keys) {
       const v = b[k];
-      out[k] = typeof v === "string" ? v : typeof v === "number" && Number.isFinite(v) ? String(v) : null;
+      // 文字列だけの配列（例: Base Token Check Batch の addresses）はカンマでつなぐ（2026-12-25、CMD-48）
+      out[k] =
+        typeof v === "string"
+          ? v
+          : typeof v === "number" && Number.isFinite(v)
+            ? String(v)
+            : Array.isArray(v) && v.length > 0 && v.length <= 50 && v.every(x => typeof x === "string")
+              ? v.join(",")
+              : null;
     }
     return out;
   }
