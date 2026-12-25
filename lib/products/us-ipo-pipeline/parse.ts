@@ -60,7 +60,7 @@ export const PRICED = new Set(["424B4", "424B1"]);
 /** この商品が見る書類（新着の見回りで使う） */
 export const WATCH = new Set([...INITIAL, ...AMENDED, ...PRICED, "RW", "RW WD", "EFFECT", "8-A12B", "8-A12B/A"]);
 /** 届出より前にこれがあれば、既に開示している会社（＝新規上場ではない） */
-export const REPORTS = /^(10-K|10-KT|10-K405|10-Q|10-QT|20-F|40-F|8-K|8-K12B|8-K12G3|6-K|10-12B|10-12G|20FR12B|20FR12G|40FR12B|N-CSR|N-CSRS|N-1A|N-2|497|485BPOS)(\/A)?$/;
+export const REPORTS = /^(10-K|10-KT|10-K405|10-Q|10-QT|20-F|40-F|8-K|8-K12B|8-K12G3|6-K|N-CSR|N-CSRS|N-1A|N-2|497|485BPOS)(\/A)?$/;
 
 export type EventType =
   | "confidential_submission"
@@ -293,10 +293,12 @@ const securityOf = (s: string): Security =>
   /units?/i.test(s) ? "units" : /ADS|American\s+Depositary/i.test(s) ? "ads" : /ordinary/i.test(s) ? "ordinary_shares" : /common/i.test(s) ? "common_shares" : "shares";
 
 /** 表紙の株数。題名（5,000,000 Shares）と文（We are offering …）が食い違えば total は null */
-export function readSize(cover: string): Size {
+export function readSize(raw: string): Size {
+  const cover = raw.replace(/\[[\s_]*(\d{1,3}(?:,\d{3})+)[\s_]*\]/g, "$1"); // 仮の括弧 [5,000,000]
   const t = flat(cover);
   const N = String.raw`(\d{1,3}(?:,\d{3})+)`;
-  const KIND = String.raw`((?:additional\s+)?(?:units|ADSs|American\s+Depositary\s+Shares|(?:shares\s+of\s+)?(?:our\s+|its\s+)?(?:Class\s+[A-Z]\s+)?(?:common|ordinary)\s+(?:shares|stock)|shares))`;
+  const KIND = String.raw`((?:additional\s+)?(?:units|ADSs|American\s+Depositary\s+Shares|(?:shares\s+of\s+)?(?:our\s+|its\s+)?(?:Class\s+[A-Z]\s+)?(?:common|ordinary)\s+(?:shares|stock)|(?:of\s+our\s+)?(?:Class\s+[A-Z]\s+)?shares))`;
+  const BASIS = String.raw`(?:,?\s*on\s+an?\s+[^.,]{0,30}basis,?\s+|\s+)`;
   const one = (re: RegExp) => {
     const all = [...t.matchAll(re)];
     const v = uniq(all.map(m => num(m[1])));
@@ -304,8 +306,8 @@ export function readSize(cover: string): Size {
   };
   const title = [...cover.slice(0, 5000).matchAll(new RegExp(String.raw`(?:^|\n)(?:up\s+to\s+)?${N}\s+${KIND}(?:\s+of\s+[^\n]{0,40}|\s+(?:Class\s+[A-Z]\s+)?(?:Common|Ordinary)\s+(?:Stock|Shares))?\s*(?=\n|$)`, "gi"))][0];
   const ads = (k: string) => securityOf(k) === "ads";
-  const holders = one(new RegExp(String.raw`selling\s+(?:stock|share|security)holders?[^.]{0,120}?(?:offering|selling|sell)\s+(?:an\s+additional\s+|up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
-  const company = one(new RegExp(String.raw`(?:we\s+are|the\s+company\s+is|(?<!holders?\s)(?:Inc\.|Corp\.|Corporation|Ltd\.?|Limited|plc|N\.V\.|S\.A\.|LLC|Company)\s+is)\s+(?:offering|selling)\s+(?:up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
+  const holders = one(new RegExp(String.raw`selling\s+(?:stock|share|security)holders?(?:(?!\bwe\s+are\b)[^.]){0,120}?(?:offering|selling|sell)${BASIS}(?:an\s+additional\s+|up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
+  const company = one(new RegExp(String.raw`(?:we\s+are|the\s+company\s+is|(?<!holders?\s)(?:Inc\.|Corp\.|Corporation|Ltd\.?|Limited|plc|N\.V\.|S\.A\.|LLC|Company)\s+is)\s+(?:offering|selling)${BASIS}(?:up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
   const ipoOf = one(new RegExp(String.raw`(?:initial\s+public\s+offering|public\s+offering|offering)\s+(?:on\s+a\s+[^.]{0,40}basis\s+)?of\s+(?:up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
   const over = [...t.matchAll(new RegExp(String.raw`(?:option|right)[^.]{0,220}?(?:purchase|buy|acquire)\s+(?:up\s+to\s+)?(?:an\s+additional\s+|an\s+aggregate\s+of\s+|up\s+to\s+)*${N}\s+${KIND}`, "gi"))]
     // 役員への新株予約権（"a 10-year option to acquire 10,000 shares"）は追加の売出しではない
@@ -314,8 +316,11 @@ export function readSize(cover: string): Size {
   const sum = company && holders ? company.n + holders.n : null;
   // 題名が元の株の数（"17,790,000 Common Shares Represented by American Depositary Shares"）で、売るのは ADS のとき、株数は ADS の数
   const underlying = !!title && !ads(title[0]) && !!company && ads(company.kind);
-  const cands = uniq([title && !underlying ? num(title[1]) : null, sum ?? (holders ? null : company?.n ?? null), sum || holders ? null : ipoOf?.n ?? null].filter((v): v is number => v !== null));
-  const total = cands.length === 1 ? cands[0] : null;
+  // 題名が会社の分だけで、株主の分が別の行・文にあるときは、合わせた数を取る
+  const companyOnly = !!title && sum !== null && num(title[1]) === company!.n;
+  const cands = uniq([title && !underlying && !companyOnly ? num(title[1]) : null, sum ?? (holders ? null : company?.n ?? null), sum || holders ? null : ipoOf?.n ?? null].filter((v): v is number => v !== null));
+  const sellersLine = new RegExp(String.raw`(?:^|\n)${N}\s+${KIND}[^\n]{0,60}\bby\s+(?:the\s+|our\s+)?selling\s+(?:stock|share|security)holder`, "i").test(cover.slice(0, 5000));
+  const total = cands.length === 1 && !(sellersLine && !holders && company) ? cands[0] : null;
   const kinds = [title && !underlying ? title[0] : "", company?.kind ?? "", ipoOf?.kind ?? ""].filter(Boolean);
   const overV = uniq(over).filter(v => total === null || v! < total);
   return {
@@ -379,7 +384,7 @@ export function sizeInBody(text: string): Pick<Size, "security" | "total" | "byC
   const N = String.raw`(\d{1,3}(?:,\d{3})+)\s+((?:shares|ADSs|units|American\s+Depositary\s+Shares))\b`;
   const lines = text.split("\n");
   const pick = (who: string): { n: number; kind: string } | null => {
-    const re = new RegExp(String.raw`^(?:Class\s+[A-Z]\s+)?(?:common\s+stock|(?:common|ordinary)\s+shares|shares|ADSs|units|securities)\s+(?:to\s+be\s+)?(?:offered|being\s+offered|sold)\s+by\s+${who}\b[^|]{0,60}\|?\s*(?:${N})?`, "i");
+    const re = new RegExp(String.raw`^(?:Class\s+[A-Z]\s+)?(?:common\s+stock|(?:common|ordinary)\s+shares|shares|ADSs|units|securities)\s+(?:to\s+be\s+)?(?:(?:offered|being\s+offered|sold)\s+by\s+)?${who}\b[^|]{0,60}\|?\s*(?:${N})?`, "i");
     const v: { n: number; kind: string }[] = [];
     lines.forEach((l, i) => {
       const m = re.exec(l);
@@ -389,8 +394,8 @@ export function sizeInBody(text: string): Pick<Size, "security" | "total" | "byC
     });
     return v.length && uniq(v.map(a => a.n)).length === 1 ? v[0] : null;
   };
-  const us = pick("(?:us|the\\s+company)");
-  const holders = pick("(?:the\\s+)?selling\\s+(?:stock|share|security)holders?");
+  const us = pick("(?:us|we\\s+are\\s+offering|the\\s+company|(?!the\\s|our\\s|selling)[A-Z][^|]{2,40}?(?:Inc\\.?|Corp\\.?|Ltd\\.?|plc))");
+  const holders = pick("(?:the\\s+|our\\s+)?selling\\s+(?:stock|share|security)holders?");
   // 株主も売ると書いてあるのに株主の分が読めないときは、合計が分からない
   if (!us || (!holders && /offered\s+by\s+(?:the\s+)?selling\s+(?:stock|share|security)holders?/i.test(text))) return null;
   return { security: securityOf(us.kind), total: us.n + (holders?.n ?? 0), byCompany: us.n, byHolders: holders?.n ?? null };

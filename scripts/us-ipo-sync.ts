@@ -14,7 +14,7 @@ import {
   type Deal, type DealEvent, type DocFacts, type PipelineMeta, type Registration, type Submissions,
 } from "../lib/products/us-ipo-pipeline/parse";
 
-export const PARSER = 3; // 3: 別紙だけの訂正・直接上場・株主の売出し・株数の補い。 2: 12/25 に実際の書類807社で確かめて直した（手数料の別紙・SPAC・種類・値決め後の書類）
+export const PARSER = 4; // 3・4: 別紙だけの訂正・直接上場・株主の売出し・株数の読み方と補い。 2: 12/25 に実際の書類807社で確かめて直した（手数料の別紙・SPAC・種類・値決め後の書類）
 export const WINDOW_DAYS = 180;
 const MAX_COMPANIES = 2000; // 1回に読む会社の数（ふつうは時間の上限が先に来る）
 const TIME_BUDGET_MS = 22 * 60_000;
@@ -329,7 +329,7 @@ async function main() {
   const onText = debug
     ? (e: DealEvent, _doc: string, html: string) => {
         const t = htmlToText(html);
-        writeFileSync(join(debugDir, `${e.acc}.txt`), coverOf(t, PRICED.has(e.form)) ?? `(no cover)\n${t.slice(0, 20_000)}`);
+        writeFileSync(join(debugDir, `${e.acc}.txt`), (coverOf(t, PRICED.has(e.form)) ?? `(no cover)\n${t.slice(0, 20_000)}`) + (PRICED.has(e.form) ? `\n(offered by)\n${t.split("\n").flatMap((l, i, all) => (/^.{0,60}\boffered\b.{0,60}/i.test(l) && l.length < 300 ? [l, all[i + 1] ?? ""] : [])).slice(0, 14).join("\n")}` : ""));
       }
     : undefined;
 
