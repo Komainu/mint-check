@@ -1,6 +1,6 @@
 /**
  * 一回きりの調べ（読むだけ）: 営業利益が空の22社について、有価証券報告書の連結損益計算書の行を全部書き出す。
- * 2回目（2026-12-25）: 名前を予想して拾わない。
+ * 2回目（2026-12-25）: 名前を予想して拾わない。3回目（同日、残り4社）: 連結の表と本文を名前で選ばずすべて出す。
  *   ①XBRL 本体（type=1）の表示リンク（*_pre.xml）から「連結損益計算書」の表に載る要素を、表の順にすべて取り、
  *     CSV（type=5）の日本語の表示名と当期の金額を付けて出す。
  *   ②連結損益計算書の本表の文章（TextBlock）を、行ごとに分けてそのまま出す（米国基準の会社は表が文章だけのため）。
@@ -14,11 +14,7 @@ import { unzipSync } from "fflate";
 const API = "https://api.edinet-fsa.go.jp/api/v2";
 /** [証券コード, 書類番号]。訂正報告書が入っていた3社は1回目の調べで分かった元の有価証券報告書の番号 */
 export const DOCS: [string, string][] = [
-  ["2282", "S100YEEQ"], ["2768", "S100Y9EI"], ["4151", "S100XPTY"], ["4819", "S100YIB5"], ["4901", "S100YIBH"],
-  ["5713", "S100YJ6N"], ["6178", "S100YE7T"], ["6301", "S100YD25"], ["6501", "S100YGBO"], ["6645", "S100YG81"],
-  ["7011", "S100YHZG"], ["7012", "S100Y99Z"], ["7741", "S100Y90T"], ["7751", "S100XTLJ"], ["8001", "S100YA6H"],
-  ["8002", "S100YAY4"], ["8031", "S100YAVT"], ["8053", "S100YARD"], ["8058", "S100YB25"], ["8113", "S100XSEU"],
-  ["9262", "S100Z8TU"], ["9984", "S100YGH5"],
+  ["7741", "S100Y90T"], ["8001", "S100YA6H"], ["8002", "S100YAY4"], ["8053", "S100YARD"],
 ];
 
 export type Row = { element: string; label: string; context: string; value: string };
@@ -47,12 +43,22 @@ export function isConsolidatedPlRole(role: string): boolean {
   return /Consolidated.*(StatementOfProfitOrLoss|StatementsOfIncome|StatementOfIncome|StatementsOfOperations|StatementOfOperations)/i.test(r);
 }
 
+/** 3回目（4社だけ）: 表の名前で選ばず、連結の表（role が rol_Consolidated… で単体でないもの）をすべて出す */
+export const ALL_CONSOLIDATED = true;
+export function isConsolidatedRole(role: string): boolean {
+  const r = role.split("/").pop() ?? role;
+  return /^rol_.*Consolidated/i.test(r) && !/NonConsolidated/i.test(r);
+}
+/** 3回目: 連結の本文（TextBlock）をすべて出す（名前で損益計算書を選ばない） */
+export const isConsolidatedTextBlock = (r: Row) =>
+  /TextBlock$/.test(r.element) && /Consolidated/.test(r.element) && !/NonConsolidated/.test(r.element) && !/NonConsolidated/.test(r.context) && /^(CurrentYear|FilingDate)/.test(r.context);
+
 /** 表示リンクの XML から、連結損益計算書の表に載る要素を表の順に取る（要素は "接頭辞_名前" の形） */
 export function plElementsFromPre(xml: string): { role: string; elements: string[] }[] {
   const out: { role: string; elements: string[] }[] = [];
   const linkRe = /<link:presentationLink\b[^>]*xlink:role="([^"]+)"[^>]*>([\s\S]*?)<\/link:presentationLink>/g;
   for (let m; (m = linkRe.exec(xml)); ) {
-    if (!isConsolidatedPlRole(m[1])) continue;
+    if (!(ALL_CONSOLIDATED ? isConsolidatedRole(m[1]) : isConsolidatedPlRole(m[1]))) continue;
     const body = m[2];
     const labelToEl = new Map<string, string>();
     for (const l of body.matchAll(/<link:loc\b[^>]*xlink:href="[^"#]*#([^"]+)"[^>]*xlink:label="([^"]+)"|<link:loc\b[^>]*xlink:label="([^"]+)"[^>]*xlink:href="[^"#]*#([^"]+)"/g)) {
@@ -139,7 +145,9 @@ async function main() {
           lines.push(`  ROW\t${el}\t${label}\t${hit.length ? hit.map(h => h.value).join(" / ") : "(当期の金額なし)"}`);
         }
       }
-      for (const tb of rows.filter(isPlTextBlock)) {
+      const roles = [...pre.matchAll(/<link:presentationLink\b[^>]*xlink:role="([^"]+)"/g)].map(x => x[1].split("/").pop());
+      lines.push(`  ROLES ${roles.join(" ")}`);
+      for (const tb of rows.filter(ALL_CONSOLIDATED ? isConsolidatedTextBlock : isPlTextBlock)) {
         lines.push(`  TEXT ${tb.element} ${tb.context}`);
         for (const l of textBlockLines(tb.value)) lines.push(`  TXT\t${l}`);
       }
