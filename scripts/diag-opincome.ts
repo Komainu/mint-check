@@ -1,23 +1,24 @@
 /**
- * 一回きりの調べ（読むだけ）: 営業利益が空の会社について、有価証券報告書の XBRL（CSV）から損益計算書の利益の行を書き出す。
- * npx tsx scripts/diag-opincome.ts out.json  （鍵は環境変数 EDINET_API_KEY）
- * 店のデータ・枝には何も書かない。結果は標準出力と out.json（GitHub Actions の成果物）だけ。
+ * 一回きりの調べ（読むだけ）: 営業利益が空の22社について、有価証券報告書の連結損益計算書の行を全部書き出す。
+ * 2回目（2026-12-25）: 名前を予想して拾わない。
+ *   ①XBRL 本体（type=1）の表示リンク（*_pre.xml）から「連結損益計算書」の表に載る要素を、表の順にすべて取り、
+ *     CSV（type=5）の日本語の表示名と当期の金額を付けて出す。
+ *   ②連結損益計算書の本表の文章（TextBlock）を、行ごとに分けてそのまま出す（米国基準の会社は表が文章だけのため）。
+ * npx tsx scripts/diag-opincome.ts  （鍵は環境変数 EDINET_API_KEY。結果は標準出力だけ、ファイルは作らない）
+ * 鍵の扱い: 鍵は URL に入れるだけで表示しない。エラーの文は鍵を *** に置き換えてから出す。出力に鍵の文字列が
+ *   含まれていたら止める（出す前に確かめる）。
  * 出典: EDINET（金融庁）、PDL1.0。取得は API のみ。
  */
-import { writeFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
-/** [証券コード, 書類番号, 提出日（訂正なら元の書類を探す日）, 訂正か] */
-export const DOCS: [string, string, string, boolean][] = [
-  ["2282", "S100YEEQ", "2026-06-23", false], ["2768", "S100Y9EI", "2026-06-09", false], ["4151", "S100XPTY", "2026-03-10", false],
-  ["4819", "S100YIB5", "2026-06-23", false], ["4901", "S100YIBH", "2026-06-24", false], ["5713", "S100YJ6N", "2026-06-24", false],
-  ["6178", "S100YE7T", "2026-06-18", false], ["6301", "S100YD25", "2026-06-18", false], ["6501", "S100YGBO", "2026-06-22", false],
-  ["6645", "S100YG81", "2026-06-22", false], ["7011", "S100YHZG", "2026-06-24", false], ["7012", "S100YU10", "2026-08-07", true],
-  ["7741", "S100YD7J", "2026-06-17", true], ["7751", "S100XTLJ", "2026-03-25", false], ["8001", "S100YA6H", "2026-06-12", false],
-  ["8002", "S100YAY4", "2026-06-12", false], ["8031", "S100YAVT", "2026-06-12", false], ["8053", "S100YARD", "2026-06-12", false],
-  ["8058", "S100YDK3", "2026-06-18", true], ["8113", "S100XSEU", "2026-03-23", false], ["9262", "S100Z8TU", "2026-10-22", false],
-  ["9984", "S100YGH5", "2026-06-22", false],
+/** [証券コード, 書類番号]。訂正報告書が入っていた3社は1回目の調べで分かった元の有価証券報告書の番号 */
+export const DOCS: [string, string][] = [
+  ["2282", "S100YEEQ"], ["2768", "S100Y9EI"], ["4151", "S100XPTY"], ["4819", "S100YIB5"], ["4901", "S100YIBH"],
+  ["5713", "S100YJ6N"], ["6178", "S100YE7T"], ["6301", "S100YD25"], ["6501", "S100YGBO"], ["6645", "S100YG81"],
+  ["7011", "S100YHZG"], ["7012", "S100Y99Z"], ["7741", "S100Y90T"], ["7751", "S100XTLJ"], ["8001", "S100YA6H"],
+  ["8002", "S100YAY4"], ["8031", "S100YAVT"], ["8053", "S100YARD"], ["8058", "S100YB25"], ["8113", "S100XSEU"],
+  ["9262", "S100Z8TU"], ["9984", "S100YGH5"],
 ];
 
 export type Row = { element: string; label: string; context: string; value: string };
@@ -39,51 +40,117 @@ export function parseCsv(text: string): Row[] {
   return rows.filter(r => r.length >= 9 && r[0].includes(":")).map(r => ({ element: r[0], label: r[1], context: r[2], value: r[8] }));
 }
 
-/** 当期・前期の損益の行のうち、名前に利益・損益が付くもの（主要な経営指標と文章の塊は除く） */
-export function profitLines(rows: Row[]): Row[] {
-  return rows.filter(r =>
-    /^(CurrentYear|Prior1Year)Duration(_NonConsolidatedMember)?$/.test(r.context) &&
-    !/SummaryOfBusinessResults|KeyFinancialData|TextBlock|Segment/i.test(r.element) &&
-    /(利益|損益|損失)/.test(r.label) && /^-?\d/.test(r.value));
+/** 連結損益計算書の役割（role）か。単体・包括利益だけの表・注記は外す */
+export function isConsolidatedPlRole(role: string): boolean {
+  const r = role.split("/").pop() ?? role;
+  if (/NonConsolidated|Notes|Segment|Comprehensive(Income)?$|StatementOfComprehensiveIncome(IFRS)?$/i.test(r) && !/ProfitOrLossAndComprehensiveIncome|IncomeAndComprehensiveIncome/i.test(r)) return false;
+  return /Consolidated.*(StatementOfProfitOrLoss|StatementsOfIncome|StatementOfIncome|StatementsOfOperations|StatementOfOperations)/i.test(r);
 }
 
-async function get(url: string) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res;
+/** 表示リンクの XML から、連結損益計算書の表に載る要素を表の順に取る（要素は "接頭辞_名前" の形） */
+export function plElementsFromPre(xml: string): { role: string; elements: string[] }[] {
+  const out: { role: string; elements: string[] }[] = [];
+  const linkRe = /<link:presentationLink\b[^>]*xlink:role="([^"]+)"[^>]*>([\s\S]*?)<\/link:presentationLink>/g;
+  for (let m; (m = linkRe.exec(xml)); ) {
+    if (!isConsolidatedPlRole(m[1])) continue;
+    const body = m[2];
+    const labelToEl = new Map<string, string>();
+    for (const l of body.matchAll(/<link:loc\b[^>]*xlink:href="[^"#]*#([^"]+)"[^>]*xlink:label="([^"]+)"|<link:loc\b[^>]*xlink:label="([^"]+)"[^>]*xlink:href="[^"#]*#([^"]+)"/g)) {
+      if (l[1]) labelToEl.set(l[2], l[1]); else labelToEl.set(l[3], l[4]);
+    }
+    // 親子の並び（arc の order）で木をたどり、表の順にする
+    const children = new Map<string, { to: string; order: number }[]>();
+    const hasParent = new Set<string>();
+    for (const a of body.matchAll(/<link:presentationArc\b([^>]*)\/?>/g)) {
+      const attr = a[1];
+      const from = /xlink:from="([^"]+)"/.exec(attr)?.[1];
+      const to = /xlink:to="([^"]+)"/.exec(attr)?.[1];
+      const order = Number(/\border="([^"]+)"/.exec(attr)?.[1] ?? "0");
+      if (!from || !to) continue;
+      if (!children.has(from)) children.set(from, []);
+      children.get(from)!.push({ to, order });
+      hasParent.add(to);
+    }
+    const seen = new Set<string>();
+    const elements: string[] = [];
+    const walk = (lab: string) => {
+      if (seen.has(lab)) return;
+      seen.add(lab);
+      const el = labelToEl.get(lab);
+      if (el) elements.push(el);
+      for (const c of (children.get(lab) ?? []).sort((x, y) => x.order - y.order)) walk(c.to);
+    };
+    for (const lab of labelToEl.keys()) if (!hasParent.has(lab)) walk(lab);
+    for (const lab of labelToEl.keys()) walk(lab);
+    out.push({ role: m[1].split("/").pop() ?? m[1], elements });
+  }
+  return out;
 }
+
+/** CSV の要素 "接頭辞:名前" と表示リンクの "接頭辞_名前" を突き合わせる */
+export const sameElement = (csvEl: string, preEl: string) => csvEl.replace(":", "_") === preEl;
+
+/** 本表の文章（HTML か、タグを外した文章）を行に分ける */
+export function textBlockLines(v: string): string[] {
+  if (/<tr\b/i.test(v)) {
+    return [...v.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)].map(tr =>
+      [...tr[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(td => td[1].replace(/<[^>]+>/g, "").replace(/&nbsp;|&#160;/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | "))
+      .filter(Boolean);
+  }
+  return v.replace(/<[^>]+>/g, " ").split(/\r?\n/).map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+}
+
+/** 連結損益計算書の本表の文章の要素か（単体・注記を外す） */
+export const isPlTextBlock = (r: Row) =>
+  /TextBlock$/.test(r.element) && /Consolidated/.test(r.element) && /(StatementOfProfitOrLoss|StatementsOfIncome|StatementOfIncome|StatementsOfOperations|StatementOfOperations)/.test(r.element) &&
+  !/NonConsolidated|Notes/.test(r.element) && !/NonConsolidated/.test(r.context);
+
+async function get(url: string, key: string) {
+  let res: Response;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(90_000) });
+  } catch (e) {
+    throw new Error(String((e as Error).message).split(key).join("***"));
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+const dec = (b: Uint8Array, enc = "utf-8") => new TextDecoder(enc).decode(b);
 
 async function main() {
   const key = process.env.EDINET_API_KEY;
   if (!key) throw new Error("EDINET_API_KEY is not set");
-  const out: unknown[] = [];
-  for (const [code, id, date, corrected] of DOCS) {
-    const ids = [id];
-    if (corrected) {
-      try {
-        const list = (await (await get(`${API}/documents.json?date=${date}&type=2&Subscription-Key=${key}`)).json()) as { results?: { docID: string; parentDocID: string | null }[] };
-        const parent = list.results?.find(d => d.docID === id)?.parentDocID;
-        if (parent) ids.unshift(parent);
-      } catch (e) { console.log(code, "list failed", (e as Error).message); }
-    }
-    for (const d of ids) {
-      try {
-        const zip = new Uint8Array(await (await get(`${API}/documents/${d}?type=5&Subscription-Key=${key}`)).arrayBuffer());
-        const files = unzipSync(zip, { filter: f => /XBRL_TO_CSV\/jpcrp.*\.csv$/.test(f.name) });
-        const rows = Object.values(files).flatMap(f => parseCsv(new TextDecoder("utf-16le").decode(f)));
-        const lines = profitLines(rows);
-        const hasOp = rows.filter(r => /:(OperatingIncome|OperatingProfitLossIFRS)$/.test(r.element)).map(r => `${r.element} ${r.context} ${r.value}`);
-        out.push({ code, docId: d, corrected: d !== ids[ids.length - 1] ? false : corrected, rows: rows.length, standardOp: hasOp, lines });
-        console.log(`\n== ${code} ${d} rows=${rows.length} standardOp=${hasOp.length}`);
-        for (const l of lines) if (l.context.startsWith("CurrentYear")) console.log(`  ${l.element}\t${l.label}\t${l.context}\t${l.value}`);
-      } catch (e) {
-        out.push({ code, docId: d, error: (e as Error).message });
-        console.log(code, d, "failed", (e as Error).message);
-      }
+  const lines: string[] = [];
+  for (const [code, id] of DOCS) {
+    try {
+      const csvZip = unzipSync(await get(`${API}/documents/${id}?type=5&Subscription-Key=${key}`, key), { filter: f => /XBRL_TO_CSV\/jpcrp.*\.csv$/.test(f.name) });
+      const rows = Object.values(csvZip).flatMap(f => parseCsv(dec(f, "utf-16le")));
       await new Promise(r => setTimeout(r, 300));
+      const xbrlZip = unzipSync(await get(`${API}/documents/${id}?type=1&Subscription-Key=${key}`, key), { filter: f => /PublicDoc\/.*_pre\.xml$/.test(f.name) });
+      const pre = Object.values(xbrlZip).map(f => dec(f)).join("\n");
+      const tables = plElementsFromPre(pre);
+      lines.push(`\n== ${code} ${id} csvRows=${rows.length} preFiles=${Object.keys(xbrlZip).length} plTables=${tables.length}`);
+      for (const t of tables) {
+        lines.push(`  TABLE ${t.role} items=${t.elements.length}`);
+        for (const el of t.elements) {
+          const hit = rows.filter(r => sameElement(r.element, el) && /^CurrentYearDuration$/.test(r.context));
+          const label = rows.find(r => sameElement(r.element, el))?.label ?? "";
+          lines.push(`  ROW\t${el}\t${label}\t${hit.length ? hit.map(h => h.value).join(" / ") : "(当期の金額なし)"}`);
+        }
+      }
+      for (const tb of rows.filter(isPlTextBlock)) {
+        lines.push(`  TEXT ${tb.element} ${tb.context}`);
+        for (const l of textBlockLines(tb.value)) lines.push(`  TXT\t${l}`);
+      }
+    } catch (e) {
+      lines.push(`\n== ${code} ${id} failed ${String((e as Error).message).split(key).join("***")}`);
     }
+    await new Promise(r => setTimeout(r, 300));
   }
-  writeFileSync(process.argv[2] ?? "diag-opincome.json", JSON.stringify(out, null, 1));
+  const text = lines.join("\n");
+  if (text.includes(key)) throw new Error("output contains the key; nothing printed");
+  console.log(text);
 }
 
-if (process.argv[1]?.endsWith("diag-opincome.ts")) main().catch(e => { console.error(e); process.exit(1); });
+if (process.argv[1]?.endsWith("diag-opincome.ts")) main().catch(e => { console.error(String((e as Error).message)); process.exit(1); });
