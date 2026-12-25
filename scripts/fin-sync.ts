@@ -16,7 +16,7 @@ import { growthOf, parseFinancials, type CompanyFinancials, type XbrlRow } from 
 const API = "https://api.edinet-fsa.go.jp/api/v2";
 const PARSER = 3;
 /** 全部は読み直さず、一部の書類だけ読み直す直し。名前を足すと次の回で一度だけ動く */
-const FIXES = ["interim-only-annual", "operating-income-statement"] as const;
+const FIXES = ["interim-only-annual", "operating-income-statement", "operating-income-usgaap"] as const;
 const FIRST_DAYS = 400;
 const RECHECK_DAYS = 5;
 const MAX_READ = 450;
@@ -119,6 +119,14 @@ export function applyFixes(state: FinState, fresh: boolean): number {
     if (!fresh && fx === "operating-income-statement")
       for (const d of Object.values(state.docs))
         if (d.status === "ok") {
+          d.status = "pending";
+          d.attempts = 0;
+          n++;
+        }
+    // operating-income-usgaap（2026-12-25）: 米国基準の会社の有価証券報告書だけを読み直す（本表の文章から営業利益を読むため）
+    if (!fresh && fx === "operating-income-usgaap")
+      for (const d of Object.values(state.docs))
+        if (d.status === "ok" && d.kind === "annual" && state.companies[d.edinetCode]?.accountingStandard === "US GAAP") {
           d.status = "pending";
           d.attempts = 0;
           n++;

@@ -3,7 +3,7 @@
  * 外には接続しない。見本は 2026-12-20 に EDINET API で取った実物の有価証券報告書・半期報告書の一部（公開情報、PDL1.0）。
  */
 import { readFileSync } from "node:fs";
-import { growthOf, parseFinancials, yearsBefore, type CompanyFinancials, type XbrlRow } from "../lib/products/japan-company-financials/parse";
+import { growthOf, parseFinancials, usgaapOperatingIncome, yearsBefore, type CompanyFinancials, type XbrlRow } from "../lib/products/japan-company-financials/parse";
 import { japanCompanyFinancials, runFinancials, runFinancialsSample, setFinLoader } from "../lib/products/japan-company-financials/product";
 import { addDoc, applyFixes, buildIndex, kindOf, storeDoc, toRead, type FinState } from "./fin-sync";
 
@@ -153,6 +153,23 @@ async function main() {
   expect("読めなければ 502", (await runFinancials({ code: "9699" }, now)).status === 502);
   setFinLoader(null);
   expect("説明文は500字以内、タグ5個", japanCompanyFinancials.description.length <= 500 && japanCompanyFinancials.tags.length === 5);
+
+  // 米国基準の営業利益（本表の文章から、2026-12-25 の原本照合の4社）
+  const us = JSON.parse(readFileSync("scripts/fixtures/fin/usgaap-pl.json", "utf8")).docs as Record<string, { text: string }>;
+  const usRows = (code: string): XbrlRow[] => [{ element: "jpcrp_cor:ConsolidatedStatementOfIncomeUSGAAPTextBlock", context: "CurrentYearDuration", value: us[code].text }];
+  expect("米国基準: 富士フイルムの営業利益（当期・前期）", usgaapOperatingIncome(usRows("4901"), "CurrentYear") === 350210e6 && usgaapOperatingIncome(usRows("4901"), "Prior1Year") === 330155e6);
+  expect("米国基準: 小松の営業利益（百分比の列が間に入る）", usgaapOperatingIncome(usRows("6301"), "CurrentYear") === 567323e6 && usgaapOperatingIncome(usRows("6301"), "Prior1Year") === 657125e6);
+  expect("米国基準: キヤノンの営業利益（百分比の列が間に入る）", usgaapOperatingIncome(usRows("7751"), "CurrentYear") === 455390e6 && usgaapOperatingIncome(usRows("7751"), "Prior1Year") === 279754e6);
+  expect("米国基準: 営業利益の行がないオムロンは空のまま", usgaapOperatingIncome(usRows("6645"), "CurrentYear") === null);
+  expect("米国基準: 中間・2期前は読まない", usgaapOperatingIncome(usRows("4901"), "Interim") === null && usgaapOperatingIncome(usRows("4901"), "Prior2Year") === null);
+  expect("米国基準: 単位が読めなければ空", usgaapOperatingIncome([{ element: "jpcrp_cor:ConsolidatedStatementOfIncomeUSGAAPTextBlock", context: "CurrentYearDuration", value: "【連結損益計算書】 営業利益 100 200" }], "CurrentYear") === null);
+  expect("米国基準: 数字が2つでなければ空", usgaapOperatingIncome([{ element: "jpcrp_cor:ConsolidatedStatementOfIncomeUSGAAPTextBlock", context: "CurrentYearDuration", value: "（単位：百万円）営業利益 1,000 2,000 3,000 税引前" }], "CurrentYear") === null);
+  const usSt: FinState = { version: 1, parser: 3, generatedAt: "", docs: {
+    A: { edinetCode: "E1", kind: "annual", docType: "120", submittedAt: "2026-06-01 10:00", status: "ok", attempts: 0 },
+    B: { edinetCode: "E2", kind: "annual", docType: "120", submittedAt: "2026-06-01 10:00", status: "ok", attempts: 0 },
+    C: { edinetCode: "E1", kind: "interim", docType: "160", submittedAt: "2026-11-01 10:00", status: "ok", attempts: 0 },
+  }, companies: { E1: { accountingStandard: "US GAAP" } as never, E2: { accountingStandard: "IFRS" } as never }, fixes: ["interim-only-annual", "operating-income-statement"] } as never;
+  expect("直し operating-income-usgaap は米国基準の有報だけ読み直す", applyFixes(usSt, false) === 1 && (usSt.docs.A.status as string) === "pending" && usSt.docs.B.status === "ok" && usSt.docs.C.status === "ok" && applyFixes(usSt, false) === 0);
 
   console.log(failed ? `\n${failed} 件失敗` : "\nすべて通過");
   if (failed) process.exit(1);
