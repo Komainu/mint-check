@@ -1,0 +1,28 @@
+# 一回きりの調べ（読むだけ）: 営業利益が空の22社の損益計算書の利益の行を EDINET の XBRL から書き出す。
+# 枝 diag-operating-income に送ったときだけ動く。店のデータの枝・本番には何も書かない（権限は読むだけ）。
+name: diag operating income
+on:
+  push:
+    branches: [diag-operating-income]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: EDINET から読む
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: npx tsx scripts/diag-opincome.ts diag-opincome.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-opincome
+          path: diag-opincome.json
+          retention-days: 7
