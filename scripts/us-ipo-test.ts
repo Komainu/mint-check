@@ -253,6 +253,11 @@ async function main() {
   }, now);
   expect("別紙は読まず、目次から本体を読む", !feeCalls.some(u => u.includes("filingfees")) && buildDeal(rf.sub, rf.regs[0], rf.docs, "")!.price.history.length === 2);
   const gone: Record<string, DocFacts> = { ...r.docs, "0001628280-26-041003": { ...r.docs["0001628280-26-041003"], kind: "unlisted", listing: { exchange: null, tier: null, symbol: null, approved: false } } };
+  // 直接上場: 最終の目論見書が出ても priced にしない
+  const direct = Object.fromEntries(Object.entries(r.docs).map(([k, v]) => [k, { ...v, kind: "direct_listing" as const, price: { status: "not_set" as const } }]));
+  const dl = buildDeal(r.sub, r.regs[0], direct, "")!;
+  eq("直接上場の最後の段階は effective で、値決めの日も公開価格もない", [dl.kind, dl.stage, dl.stageDate, dl.pricedAt, dl.price.final], ["direct_listing", "effective", dl.effectiveAt ?? deal.pricedAt, null, null]);
+  expect("直接上場の 424B4 は final_prospectus", dl.events.some(e => e.event === "final_prospectus") && !dl.events.some(e => e.event === "priced"));
   const dg = buildDeal(r.sub, r.regs[0], gone, "")!;
   eq("上場をやめて小さな公募に変えた会社", [dg.kind, dg.exchange, dg.symbol], ["unlisted", null, null]);
   const noPrice: Record<string, DocFacts> = { ...r.docs, "0001628280-26-041003": { ...r.docs["0001628280-26-041003"], price: { status: "not_set" } } };

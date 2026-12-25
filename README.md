@@ -144,6 +144,11 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 
 ## 変更履歴
 
+### v0.32.1（2026-12-25）US IPO Pipeline: 直接上場は priced にしない
+
+- 直接上場は公募価格を決めないのに、最終の目論見書（424B4）が出ると段階が `priced`・公開価格が空欄になっていた。最後の段階を `effective`（届出の効力発生）にし、書類の出来事は `final_prospectus` と書く。`?stage=priced` には公開価格のある案件だけが入る。
+- 説明ファイル（OpenSea のハッシュの対象）は変わらない。
+
 ### v0.32.0（2026-12-24）17号商品 US IPO Pipeline
 
 - 新商品 `GET /api/us-ipo-pipeline`（$0.02）。米国の新規上場を、SEC EDGAR の届出（S-1・F-1）・値決め後の目論見書（424B4・424B1）・取り下げ（RW）から1件1行で返す。段階（`filed`・`price_range`・`effective`・`priced`・`withdrawn`）、仮条件とその改定、公開価格と仮条件の中の位置、株数・追加分・規模、市場・銘柄記号・売却制限・引受会社、全部の書類のリンク。`?stage=`・`?kind=`（`ipo`・`spac`・`direct_listing`・`unlisted`）・`?exchange=`・`?days=`・`?since=`（変わったものだけ、なければ 404 で課金なし）・`?symbol=`・`?cik=`・`?q=`。無料の見本は `/api/us-ipo-pipeline/sample`。

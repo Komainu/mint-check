@@ -216,7 +216,7 @@ export const usIpoPipeline: Product = {
     inputExample: { stage: "price_range,priced", days: "30" },
     inputSchema: {
       properties: {
-        stage: { type: "string", description: `Optional. Comma-separated stages: ${STAGES.join(", ")}. price_range = the latest amendment states an expected price or range.` },
+        stage: { type: "string", description: `Optional. Comma-separated stages: ${STAGES.join(", ")}. price_range = the latest amendment states an expected price or range. Direct listings set no offering price, so their last stage is effective.` },
         kind: { type: "string", description: `Optional. Comma-separated: ${SHOWN.join(", ")}, all. Default ipo and direct_listing. unlisted = first public offering with no US exchange named.` },
         exchange: { type: "string", description: `Optional. ${EXCHANGES.join(", ")}.` },
         days: { type: "string", description: "Optional. Deals with a filing in the last 1-180 days (default 30)." },

@@ -620,7 +620,8 @@ export type Deal = {
   incorporatedIn: string | null;
   basedIn: string | null;
   emergingGrowth: boolean;
-  events: { date: string; form: string; event: EventType; url: string }[];
+  /** final_prospectus は直接上場の最終の目論見書（公募価格はない） */
+  events: { date: string; form: string; event: EventType | "final_prospectus"; url: string }[];
   /** 最後の書類の受付時刻（UTC） */
   lastFilingAt: string;
   /** この店の記録が最後に変わった時刻。since はこれと比べる */
@@ -669,7 +670,10 @@ export function buildDeal(sub: Submissions, r: Registration, docs: Record<string
   const shown: PriceTerms = final ? final.price : lp;
   const finalPrice = final?.price.status === "final" ? final.price.price : null;
   const expected = lp.status === "expected" ? lp.price : null;
-  const stage = stageOf(r, !!range || expected !== null);
+  // 直接上場は公募価格を決めない。最終の目論見書（424B4）が出ても priced ではなく effective（届出の効力が出て、上場できる段階）
+  const filedStage = stageOf(r, !!range || expected !== null);
+  const direct = kind === "direct_listing";
+  const stage: Stage = direct && filedStage === "priced" ? "effective" : filedStage;
   const size = top.size;
   const basis = finalPrice !== null ? finalPrice : final ? null : range ? (range.low + range.high) / 2 : expected;
   const date = (t: EventType) => r.events.filter(e => e.event === t).at(-1)?.date ?? null;
@@ -685,9 +689,10 @@ export function buildDeal(sub: Submissions, r: Registration, docs: Record<string
   };
   const listed = same.find(d => d.listing.exchange)?.listing ?? null;
   const last = r.events.at(-1)!;
-  const pricedAt = final ? (final.prospectusDate ?? date("priced")) : date("priced");
+  const finalAt = final ? (final.prospectusDate ?? date("priced")) : date("priced");
+  const pricedAt = direct ? null : finalAt;
   const withdrawnAt = stage === "withdrawn" ? date("withdrawal_requested") : null;
-  const stageDate = { filed: r.filedAt, price_range: rangeAt ?? r.filedAt, effective: date("effective"), priced: pricedAt, withdrawn: withdrawnAt }[stage] ?? r.filedAt;
+  const stageDate = { filed: r.filedAt, price_range: rangeAt ?? r.filedAt, effective: date("effective") ?? finalAt, priced: pricedAt, withdrawn: withdrawnAt }[stage] ?? r.filedAt;
   return {
     id: r.file,
     cik: sub.cik,
@@ -728,7 +733,7 @@ export function buildDeal(sub: Submissions, r: Registration, docs: Record<string
     incorporatedIn: sub.state,
     basedIn: sub.country,
     emergingGrowth: sub.emergingGrowth,
-    events: r.events.map(e => ({ date: e.date, form: e.form, event: e.event, url: indexUrl(sub.cik, e.acc) })),
+    events: r.events.map(e => ({ date: e.date, form: e.form, event: direct && e.event === "priced" ? "final_prospectus" : e.event, url: indexUrl(sub.cik, e.acc) })),
     lastFilingAt: last.accepted || last.date,
     changedAt,
     url: indexUrl(sub.cik, last.acc),
