@@ -304,7 +304,9 @@ export function readSize(raw: string): Size {
     const v = uniq(all.map(m => num(m[1])));
     return v.length === 1 ? { n: v[0]!, kind: all[0][2] ?? "" } : null;
   };
-  const title = [...cover.slice(0, 5000).matchAll(new RegExp(String.raw`(?:^|\n)(?:up\s+to\s+)?${N}\s+${KIND}(?:\s+of\s+[^\n]{0,40}|\s+(?:Class\s+[A-Z]\s+)?(?:Common|Ordinary)\s+(?:Stock|Shares))?\s*(?=\n|$)`, "gi"))][0];
+  const title = [...cover.slice(0, 5000).matchAll(new RegExp(String.raw`(?:^|\n)(?:up\s+to\s+)?${N}\s+${KIND}(?:\s+of\s+[^\n]{0,40}|\s+(?:Class\s+[A-Z]\s+)?(?:Common|Ordinary)\s+(?:Stock|Shares))?\s*(?=\n|$)`, "gi"))]
+    // 本文の「Common stock offered by us」の次の行の株数は題名ではない
+    .filter(m => !/\boffered\s+by\b[^\n]*$/i.test(cover.slice(Math.max(0, m.index! - 120), m.index!)))[0];
   const ads = (k: string) => securityOf(k) === "ads";
   const holders = one(new RegExp(String.raw`selling\s+(?:stock|share|security)holders?(?:(?!\bwe\s+are\b)[^.]){0,120}?(?:offering|selling|sell)${BASIS}(?:an\s+additional\s+|up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
   const company = one(new RegExp(String.raw`(?:we\s+are|the\s+company\s+is|(?<!holders?\s)(?:Inc\.|Corp\.|Corporation|Ltd\.?|Limited|plc|N\.V\.|S\.A\.|LLC|Company)\s+is)\s+(?:offering|selling)${BASIS}(?:up\s+to\s+|an\s+aggregate\s+of\s+)?${N}\s+${KIND}`, "gi"));
@@ -551,7 +553,8 @@ export function readText(text: string, meta: { acc: string; form: string; date: 
     if (p !== null) price = { terms: { status: "final", price: p }, evidence: null };
   }
   const size = readSize(c);
-  if (final && size.total === null && size.byCompany === null && kind === "ipo") Object.assign(size, sizeInBody(text) ?? {});
+  // 題名のページが絵だけの目論見書は、表紙から種類も決まらない（other。種類は1つ前の届出で決まる）
+  if (final && size.total === null && size.byCompany === null && (kind === "ipo" || kind === "other")) Object.assign(size, sizeInBody(text) ?? {});
   if (kind === "direct_listing") {
     // 直接上場に公募価格はない。株数は株主の売出し登録分
     price = { terms: { status: "not_set" }, evidence: null };
