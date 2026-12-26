@@ -97,14 +97,11 @@ export function companyUniverse(dir: string): CompanyId[] {
   return [...map.values()].sort((a, b) => a.edinetCode.localeCompare(b.edinetCode));
 }
 
-async function main() {
-  const [dataDir, outDir] = process.argv.slice(2);
-  if (!dataDir || !outDir) throw new Error("使い方: npx tsx scripts/dossier-sync.ts <データの置き場> <書き出し先>");
-  const started = Date.now();
+/** まとめを1回作って書く（テストで時刻を差し替えられる）。元データが止まっている区分があれば、一覧を書かずに例外 */
+export async function syncDossier(dataDir: string, outDir: string, now = Date.now()) {
   const sources = useLocalData(dataDir);
   const companies = companyUniverse(dataDir);
-  const generatedAt = new Date().toISOString();
-  const now = Date.now();
+  const generatedAt = new Date(now).toISOString();
   mkdirSync(join(outDir, "c"), { recursive: true });
   const rows: DossierIndexRow[] = [];
   const failures: Partial<Record<DossierSection, number>> = {};
@@ -121,7 +118,15 @@ async function main() {
   if (broken.length) throw new Error(`元データが読めない区分: ${broken.map(([k]) => k).join(", ")}`);
   const index: DossierIndex = { version: 1, generatedAt, source: SOURCE, sources, count: rows.length, companies: rows };
   writeFileSync(join(outDir, "index.json"), JSON.stringify(index));
-  console.log(`dossier: ${rows.length}社（対象 ${companies.length}）、読めなかった区分 ${JSON.stringify(failures)}、${Math.round((Date.now() - started) / 1000)}秒`);
+  return { count: rows.length, targets: companies.length, failures };
+}
+
+async function main() {
+  const [dataDir, outDir] = process.argv.slice(2);
+  if (!dataDir || !outDir) throw new Error("使い方: npx tsx scripts/dossier-sync.ts <データの置き場> <書き出し先>");
+  const started = Date.now();
+  const r = await syncDossier(dataDir, outDir);
+  console.log(`dossier: ${r.count}社（対象 ${r.targets}）、読めなかった区分 ${JSON.stringify(r.failures)}、${Math.round((Date.now() - started) / 1000)}秒`);
 }
 
 if (process.argv[1]?.endsWith("dossier-sync.ts")) {

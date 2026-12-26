@@ -51,6 +51,17 @@ export function coverage(meta: StakeMeta, now: number, days: number) {
   return { complete: missing.length === 0, readyDays: ready };
 }
 
+/**
+ * 窓の終わりにする時刻。ふだんは今。日付が変わった直後は、その日の一覧が EDINET にまだ無い（一覧の返事が 404）ため、
+ * 今日だけが未読なら昨日を窓の終わりにする（中身は日付が変わる前の返事と同じ期間）。
+ * 本当の故障はこれまでどおり断る: 今日より前に抜けがあれば coverage が、
+ * 最後にその日の一覧を読めてから6時間を超えたら syncHealth が止める（昼間に EDINET が読めないときと同じ猶予）。
+ */
+export function windowEnd(meta: StakeMeta, now: number) {
+  const today = jstDay(now);
+  return !meta.days[today]?.listedAt && meta.days[shiftDay(today, -1)]?.listedAt ? now - 86_400_000 : now;
+}
+
 const toIso = (s: string | null) => {
   if (!s) return null;
   const m = s.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/);
@@ -98,10 +109,10 @@ function matches(f: Filing, q: Query) {
   return true;
 }
 
-export function buildWatch(meta: StakeMeta, days: DayRecord[], q: Query, now: number) {
+export function buildWatch(meta: StakeMeta, days: DayRecord[], q: Query, now: number, end = now) {
   const all = days.flatMap(d => d.filings);
   const hits = all.filter(f => matches(f, q)).sort((a, b) => (b.submitDateTime ?? "").localeCompare(a.submitDateTime ?? ""));
-  const win = windowDays(now, q.days);
+  const win = windowDays(end, q.days);
   // 増減だけ数える（全件を present しない。Workers の CPU を節約）
   const changes = hits
     .map(f => (f.report && f.report.totalRatioPct !== null && f.report.previousTotalRatioPct !== null ? f.report.totalRatioPct - f.report.previousTotalRatioPct : null))

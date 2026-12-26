@@ -2,7 +2,10 @@
  * Japan Company Dossier のテスト: npx tsx scripts/dossier-test.ts
  * 外には接続しない。見本は 2026-12-21 の各商品のデータ用の枝から、4社分（トヨタ・Solvvy・artience・ヒューマンアジャスト）だけ抜き出したもの（公開情報、PDL1.0）。
  */
-import { companyUniverse, useLocalData } from "./dossier-sync";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { companyUniverse, syncDossier, useLocalData } from "./dossier-sync";
 import { assemble, buildSections, indexRow, type Dossier } from "../lib/products/japan-company-dossier/build";
 import { japanCompanyDossier, runDossier, runDossierSample, setDossierLoader } from "../lib/products/japan-company-dossier/product";
 
@@ -49,6 +52,45 @@ async function main() {
   // 元データが古いときは、その区分を「読めない」として理由を残す
   const late = await buildSections(universe[0], now + 2 * 86_400_000);
   expect("元データが古ければ区分ごとに理由を残す", !late.financials.ok && !late.tenderOffers.ok);
+
+  // 日付が変わった直後（毎日0時の回）: 今日の大量保有の一覧はまだ EDINET に無い
+  {
+    const tmp = mkdtempSync(join(tmpdir(), "dossier-"));
+    const midnight = Date.parse("2026-12-21T15:02:00Z"); // 日本時間 12/22 0:02
+    const lastRun = Date.parse("2026-12-21T14:00:50Z"); // 前の回（12/21 23:00）が最後に「今日」を読めた時刻
+    const run = async (name: string, at: number, edit: (meta: { lastSyncAt: number; days: Record<string, unknown> }) => void) => {
+      const src = join(tmp, name);
+      const out = join(tmp, `${name}-out`);
+      cpSync(FX, src, { recursive: true });
+      const path = join(src, "stake-data", "meta.json");
+      const m = JSON.parse(readFileSync(path, "utf8"));
+      delete m.meta.days["2026-12-22"];
+      m.meta.lastSyncAt = lastRun;
+      edit(m.meta);
+      writeFileSync(path, JSON.stringify(m));
+      const err = await syncDossier(src, out, at).then(
+        () => null,
+        e => String((e as Error).message),
+      );
+      const file = join(out, "c", "E00903.json");
+      return { err, wroteIndex: existsSync(join(out, "index.json")), artience: existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Dossier) : null };
+    };
+    const ok = await run("midnight", midnight, () => {});
+    const win = ok.artience?.sections.largeHoldings?.window as { from: string; to: string } | undefined;
+    expect(`0時の回: 今日の一覧がまだ無くても止まらない（${ok.err ?? "通過"}）`, ok.err === null && ok.wroteIndex);
+    expect("0時の回: 大量保有は昨日までの30日で入り、読めなかった区分はない", win?.from === "2026-11-22" && win?.to === "2026-12-21" && Object.keys(ok.artience!.unavailable).length === 0);
+    const before = await run("before", Date.parse("2026-12-21T14:57:00Z"), () => {});
+    expect("0時の回の中身は、日付が変わる前の回と同じ", JSON.stringify(before.artience?.sections.largeHoldings) === JSON.stringify(ok.artience?.sections.largeHoldings));
+
+    const hole = await run("hole", midnight, m => delete m.days["2026-12-21"]);
+    expect("昨日の一覧も無ければ、これまでどおり止めて一覧を書かない", hole.err?.includes("largeHoldings") === true && !hole.wroteIndex);
+    const gap = await run("gap", midnight, m => delete m.days["2026-12-10"]);
+    expect("途中の日が抜けていれば止める", gap.err?.includes("largeHoldings") === true && !gap.wroteIndex);
+    const down = await run("down", lastRun + 6 * 3600_000 + 60_000, () => {});
+    expect("最後に読めてから6時間を超えたら止める（古いまとめを守る）", down.err?.includes("largeHoldings") === true && !down.wroteIndex);
+    rmSync(tmp, { recursive: true, force: true });
+    useLocalData(FX);
+  }
 
   // 店の窓口
   const index = { version: 1 as const, generatedAt, source: "EDINET", sources, count: all.length, companies: all.map(indexRow) };

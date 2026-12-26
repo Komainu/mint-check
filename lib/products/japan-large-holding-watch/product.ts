@@ -12,7 +12,7 @@
 import type { Product, ProductResult } from "@/lib/shop/types";
 import { loadStakeStore } from "./data";
 import type { DayRecord, StakeStore } from "./store";
-import { buildSample, buildWatch, coverage, parseQuery, syncHealth, windowDays } from "./watch";
+import { buildSample, buildWatch, coverage, parseQuery, syncHealth, windowDays, windowEnd } from "./watch";
 
 const NOT_CHARGED = "You were not charged.";
 const price = () => process.env.STAKE_WATCH_PRICE || "$0.01";
@@ -110,8 +110,11 @@ async function readWindow(store: StakeStore, days: string[]): Promise<DayRecord[
   return recs.filter((r): r is DayRecord => r !== null);
 }
 
-/** 有料の本体（テストで時刻を差し替えられる） */
-export async function runStakeWatch(input: Record<string, string | null>, deps: { now?: () => number } = {}): Promise<ProductResult> {
+/**
+ * 有料の本体（テストで時刻を差し替えられる）。
+ * untilLastListed は13号のまとめ用: 今日の一覧がまだ無ければ、昨日までの期間で答える（5号の窓口では使わない）。
+ */
+export async function runStakeWatch(input: Record<string, string | null>, deps: { now?: () => number; untilLastListed?: boolean } = {}): Promise<ProductResult> {
   const parsed = parseQuery(input);
   if (!parsed.ok) return { status: 400, body: { error: `${parsed.error} ${NOT_CHARGED}` } };
   const q = parsed.q;
@@ -127,13 +130,14 @@ export async function runStakeWatch(input: Record<string, string | null>, deps: 
     const meta = await store.getMeta();
     const health = syncHealth(meta, now);
     if (!health.ok) return { status: 503, body: { error: `${health.reason} ${NOT_CHARGED}` } };
-    const cov = coverage(meta!, now, q.days);
+    const end = deps.untilLastListed ? windowEnd(meta!, now) : now;
+    const cov = coverage(meta!, end, q.days);
     if (!cov.complete) {
       const hint = cov.readyDays > 0 ? ` Try days=${cov.readyDays} or less.` : "";
       return { status: 503, body: { error: `History is still being built; only the last ${cov.readyDays} day(s) are ready.${hint} ${NOT_CHARGED}` } };
     }
-    const days = await readWindow(store, windowDays(now, q.days));
-    return { status: 200, body: buildWatch(meta!, days, q, now) };
+    const days = await readWindow(store, windowDays(end, q.days));
+    return { status: 200, body: buildWatch(meta!, days, q, now, end) };
   } catch {
     return { status: 503, body: { error: `The filing watch could not be read. ${NOT_CHARGED}` } };
   }

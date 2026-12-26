@@ -44,13 +44,16 @@ function toSection(r: ProductResult): SectionResult {
   return { ok: false, error: String(b?.error ?? `status ${r.status}`).replace(" You were not charged.", "") };
 }
 
-/** 1社分の各区分を作る（code は EDINET コード。5号は証券コードでしか引けないので secCode を使う） */
+/**
+ * 1社分の各区分を作る（code は EDINET コード。5号は証券コードでしか引けないので secCode を使う）。
+ * 日付が変わった直後は今日の大量保有の一覧がまだ無いので、昨日までの30日で作る（untilLastListed）。
+ */
 export async function buildSections(c: CompanyId, now: number): Promise<Record<DossierSection, SectionResult>> {
   const e = c.edinetCode;
   const none: SectionResult = { ok: true, data: null, updatedAt: null };
   const [financials, largeHoldings, shareBuybacks, tenderOffers, equityOfferings, corporateEvents, ipo] = await Promise.all([
     runFinancials({ code: e }, now).then(toSection),
-    c.secCode ? runStakeWatch({ code: c.secCode, days: "30", limit: "50" }, { now: () => now }).then(toSection) : Promise.resolve(none),
+    c.secCode ? runStakeWatch({ code: c.secCode, days: "30", limit: "50" }, { now: () => now, untilLastListed: true }).then(toSection) : Promise.resolve(none),
     runBuybackWatch({ code: e }, now).then(toSection),
     runTenderWatch({ code: e }, now).then(toSection),
     runOfferWatch({ code: e }, now).then(toSection),
