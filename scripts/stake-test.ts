@@ -342,18 +342,47 @@ async function main() {
     expect("既定は7日", ((await runStakeWatch({}, { now: () => tNow })).body as any).window.from === shiftDay(TODAY, -6));
     for (const bad of <Record<string, string>[]>[{ code: "12" }, { days: "31" }, { days: "0" }, { type: "buy" }, { limit: "51" }, { filer: "x".repeat(81) }])
       expect(`入力の誤りは 400（${JSON.stringify(bad)}）`, (await runStakeWatch(bad, { now: () => tNow })).status === 400);
-    // 日付が変わった直後（今日の一覧がまだ無い）。5号の窓口は断り、13号のまとめ用の読み方だけ昨日までで答える
+    // 日付が変わった直後（今日の一覧がまだ無い）。窓口は昨日までの期間で答え、そのことを返事に書く
     {
       const mid = Date.parse(`${shiftDay(TODAY, 1)}T00:02:00+09:00`);
       const late = memoryStakeStore({ meta: { ...store.meta!, lastSyncAt: mid - 3_600_000 }, days: Object.fromEntries(store.days) });
       setStakeStore(late);
-      const shop = await runStakeWatch({ days: "30" }, { now: () => mid });
-      expect("今日の一覧がまだ無ければ、窓口は 503（課金なし）", shop.status === 503 && String((shop.body as any).error).includes("not charged"));
+      const paid = async (input: Record<string, string>, at: number) => {
+        const real = Date.now;
+        Date.now = () => at;
+        try {
+          return await japanLargeHoldingWatch.run(input);
+        } finally {
+          Date.now = real;
+        }
+      };
+      const shop = await paid({ days: "30" }, mid);
+      const sb = shop.body as any;
+      expect("窓口: 今日の一覧がまだ無くても 200、期間は昨日まで", shop.status === 200 && sb.window.to === TODAY && sb.window.from === shiftDay(TODAY, -29) && sb.filings.length === 4);
+      expect(`窓口: 今日の分がまだ無いことを書く（${sb.coverage.note}）`, sb.coverage.note.includes(shiftDay(TODAY, 1)) && sb.coverage.note.includes(`ends on ${TODAY}`));
+      const one = (await paid({ days: "1" }, mid)).body as any;
+      expect("days=1 なら昨日の1日分", one.window.from === TODAY && one.window.to === TODAY && one.filings.length === 3 && one.filter.days === 1);
+      const smp = (await runStakeWatchSample("https://shop.test/x", { now: () => mid })).body as any;
+      expect("見本の7日分の件数も空にならない", smp.filingsLast7Days === 4 && smp.latest.length === 2);
+      expect("6時間を超えて読めなければ断る（課金なし）", (await paid({}, mid + 5 * 3_600_000 + 60_000)).status === 503);
+      const cut = (d: string) => {
+        const days = { ...store.meta!.days };
+        delete days[d];
+        setStakeStore(memoryStakeStore({ meta: { ...store.meta!, lastSyncAt: mid - 3_600_000, days }, days: Object.fromEntries(store.days) }));
+      };
+      cut(shiftDay(TODAY, -3));
+      const gap = await paid({ days: "7" }, mid);
+      expect("途中の日が抜けていれば断り、答えられる日数を言う", gap.status === 503 && String((gap.body as any).error).includes("days=3 ") && String((gap.body as any).error).includes("not charged"));
+      expect("抜けより手前の短い期間なら答える", (await paid({ days: "3" }, mid)).status === 200);
+      cut(TODAY);
+      expect("昨日の一覧も無ければ断る", (await paid({ days: "1" }, mid)).status === 503);
+      setStakeStore(late);
       const own = await runStakeWatch({ days: "30" }, { now: () => mid, untilLastListed: true });
       expect("untilLastListed なら昨日までの期間で 200", own.status === 200 && (own.body as any).window.to === TODAY && (own.body as any).window.from === shiftDay(TODAY, -29) && (own.body as any).filings.length === 4);
       const same = await runStakeWatch({ days: "30" }, { now: () => tNow, untilLastListed: true });
       setStakeStore(store);
       const plain = await runStakeWatch({ days: "30" }, { now: () => tNow });
+      expect("今日の一覧があれば note は付かない", !("note" in (same.body as any).coverage));
       expect("今日の一覧があれば、どちらも同じ答え", JSON.stringify({ ...(same.body as any), coverage: null }) === JSON.stringify({ ...(plain.body as any), coverage: null }));
     }
     const stale = await runStakeWatch({}, { now: () => tNow + 7 * 3_600_000 });

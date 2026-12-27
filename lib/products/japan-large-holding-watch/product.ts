@@ -101,7 +101,7 @@ export const japanLargeHoldingWatch: Product = {
   },
 
   async run(input) {
-    return runStakeWatch(input);
+    return runStakeWatch(input, { untilLastListed: true });
   },
 };
 
@@ -112,7 +112,8 @@ async function readWindow(store: StakeStore, days: string[]): Promise<DayRecord[
 
 /**
  * 有料の本体（テストで時刻を差し替えられる）。
- * untilLastListed は13号のまとめ用: 今日の一覧がまだ無ければ、昨日までの期間で答える（5号の窓口では使わない）。
+ * untilLastListed（5号の窓口と13号のまとめ）: 日付が変わった直後で今日の一覧がまだ無ければ、昨日までの期間で答える。
+ * 期間は window に、今日の分がまだ無いことは coverage.note に書く。
  */
 export async function runStakeWatch(input: Record<string, string | null>, deps: { now?: () => number; untilLastListed?: boolean } = {}): Promise<ProductResult> {
   const parsed = parseQuery(input);
@@ -149,7 +150,7 @@ export async function runStakeWatchSample(paidUrl: string, deps: { now?: () => n
   try {
     const store = await loadStakeStore(now);
     const meta = await store.getMeta();
-    const days = await readWindow(store, windowDays(now, 7));
+    const days = await readWindow(store, windowDays(meta ? windowEnd(meta, now) : now, 7));
     return { status: 200, body: buildSample(meta, days, now, paidUrl, price()) };
   } catch {
     return { status: 503, body: { error: "The filing watch could not be read." } };

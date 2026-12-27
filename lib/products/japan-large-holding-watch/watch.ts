@@ -132,7 +132,11 @@ export function buildWatch(meta: StakeMeta, days: DayRecord[], q: Query, now: nu
       notYetParsedInWindow: all.filter(f => f.parse === "pending").length,
     },
     filings: hits.slice(0, q.limit).map(present),
-    coverage: { lastSyncAt: new Date(meta.lastSyncAt).toISOString(), watchingSince: new Date(meta.startedAt).toISOString() },
+    coverage: {
+      lastSyncAt: new Date(meta.lastSyncAt).toISOString(),
+      watchingSince: new Date(meta.startedAt).toISOString(),
+      ...(end === now ? {} : { note: `Today's EDINET list (${jstDay(now)}, Japan time) is not available yet, so the window ends on ${win[0]}.` }),
+    },
     attribution: ATTRIBUTION,
     disclaimer: DISCLAIMER,
   };
@@ -147,7 +151,7 @@ export function buildSample(meta: StakeMeta | null, days: DayRecord[], now: numb
   return {
     checkedAt: new Date(now).toISOString(),
     latest: parsed.slice(0, 3).map(present),
-    filingsLast7Days: health.ok && meta && coverage(meta, now, 7).complete ? days.reduce((n, d) => n + d.filings.length, 0) : null,
+    filingsLast7Days: health.ok && meta && coverage(meta, windowEnd(meta, now), 7).complete ? days.reduce((n, d) => n + d.filings.length, 0) : null,
     watch: meta
       ? { lastSyncAt: meta.lastSyncAt ? new Date(meta.lastSyncAt).toISOString() : null, upToDate: health.ok }
       : { lastSyncAt: null, upToDate: false },
