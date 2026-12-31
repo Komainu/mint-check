@@ -7,7 +7,10 @@ import type { Hit } from "./reconcile";
 export async function verifyReference() {
   const checkedAt = new Date().toISOString();
   const response = await run(fixture.q);
-  if (response.status !== 200) return { ok: false, checkedAt, code: "REFERENCE_UNAVAILABLE" };
+  if (response.status !== 200) {
+    const { stage, code } = response.body as { stage?: string; code: string };
+    return { ok: false, checkedAt, code: "REFERENCE_UNAVAILABLE", stage: stage ?? code };
+  }
   type Candidate = Hit & { time: string; offsetSec: number };
   const actual = (response.body as { candidates: Candidate[] }).candidates;
   const expected = historical().candidates as Candidate[];

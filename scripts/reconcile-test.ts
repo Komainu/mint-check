@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { parse, TRANSFER, USDC } from "../lib/products/base-usdc-reconcile/input";
 import { reconcile, seconds, bounds } from "../lib/products/base-usdc-reconcile/reconcile";
-import { run as read, decodeLogs } from "../lib/products/base-usdc-reconcile/rpc";
+import { run as read, decodeLogs, reconcileRpcUrl } from "../lib/products/base-usdc-reconcile/rpc";
 import { baseUsdcReconcile, historical } from "../lib/products/base-usdc-reconcile/product";
 import fixture from "../lib/products/base-usdc-reconcile/fixture.json";
 import { clearCache, TTL_BY_SLUG } from "../lib/shop/result-cache";
@@ -30,6 +30,9 @@ function check(label: string, ok: boolean) {
   console.log("OK  " + label);
 }
 async function main() {
+  process.env.BASE_RPC_URL = "https://shared.invalid";
+  delete process.env.USDC_RECONCILE_RPC_URL;
+  check("共通RPCから独立した確認済みの接続先", reconcileRpcUrl() === "https://base-rpc.publicnode.com");
   const query = parse(q);
   if (typeof query === "string") throw Error(query);
   check(
@@ -67,6 +70,7 @@ async function main() {
     USDC_RECONCILE_RPC_URL: "https://rpc.invalid",
   });
   for (const k of ["CDP_API_KEY_ID", "CDP_API_KEY_SECRET", "NOTION_TOKEN"]) delete process.env[k];
+  check("19号専用の設定があれば優先", reconcileRpcUrl() === "https://rpc.invalid");
   let verifies = 0,
     reads = 0,
     fault = "";
@@ -197,7 +201,15 @@ async function main() {
   clearCache();
   for (const problem of ["chain", "rate", "stale", "clock", "incomplete", "removed", "duplicate", "recipient"]) {
     fault = problem;
-    check("取得失敗 " + problem, (await read(q)).status === 502);
+    const failure = await read(q);
+    const stage =
+      problem === "clock" ? "window" : ["removed", "duplicate", "recipient"].includes(problem) ? "decode" : "safe";
+    check(
+      "取得失敗 " + problem,
+      failure.status === 502 &&
+        (failure.body as any).stage === stage &&
+        !JSON.stringify(failure.body).includes("rpc.invalid"),
+    );
   }
   fault = "";
 

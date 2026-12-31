@@ -106,11 +106,17 @@ export function decodeLogs(q: Query, logs: unknown): Hit[] {
   }
   return hits;
 }
+// 店の共通RPCはログの読み取り条件が異なる。19号だけ実例を照合済みの接続先を使う。
+export function reconcileRpcUrl() {
+  return process.env.USDC_RECONCILE_RPC_URL || "https://base-rpc.publicnode.com";
+}
+
 export async function run(input: ProductInput): Promise<ProductResult> {
   const q = parse(input);
   if (typeof q === "string") return fail(400, "INVALID_QUERY", q);
   const { firstBlock, lastBlock } = bounds(q);
-  const call = rpc(process.env.USDC_RECONCILE_RPC_URL || process.env.BASE_RPC_URL || "https://base-rpc.publicnode.com");
+  const call = rpc(reconcileRpcUrl());
+  let stage = "safe";
   try {
     const [chain, head] = await call([
       ["eth_chainId", []],
@@ -126,10 +132,12 @@ export async function run(input: ProductInput): Promise<ProductResult> {
         "WINDOW_NOT_READY",
         "Wait for the entire interval to reach the Base safe head. No conclusion about payment.",
       );
+    stage = "window";
     const edges = [firstBlock - 1, firstBlock, lastBlock, lastBlock + 1];
     const data = await call(edges.map((n) => ["eth_getBlockByNumber", [hex(n), false]]));
     const headers = data.map((d, i) => block(d, edges[i]));
     if (headers.some((h) => h.time !== seconds(h.number))) throw Error();
+    stage = "logs";
     const [logs] = await call([
       [
         "eth_getLogs",
@@ -143,6 +151,7 @@ export async function run(input: ProductInput): Promise<ProductResult> {
         ],
       ],
     ]);
+    stage = "decode";
     const result = reconcile(q, decodeLogs(q, logs));
     if (result.status !== 200) return result;
     return {
@@ -159,10 +168,11 @@ export async function run(input: ProductInput): Promise<ProductResult> {
     };
   } catch (e) {
     if (e instanceof TooBroad) return fail(422, "TOO_MANY", "Too many events. Add sender or reduce radiusSec.");
-    return fail(
+    const unavailable = fail(
       502,
       "RPC_UNAVAILABLE",
       "Base data incomplete or inconsistent. Do not infer nonpayment or retry the original payment.",
     );
+    return { ...unavailable, body: { ...unavailable.body, stage } };
   }
 }
