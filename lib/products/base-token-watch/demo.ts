@@ -22,8 +22,9 @@ export function demo(request: Request) {
   ];
   const rows = options.map(([supplyBps]) => {
     const { status, body } = compare({ address, ref, sinceBlock: a.block.number, supplyBps }, a, b);
+    const first = compare({ address, ref, supplyBps }, a, b).body;
     const params = new URLSearchParams({ address, supplyBps, ref });
-    return { status, body, curl: "curl -i '" + origin + "/api/base-token-watch?" + params + "'" };
+    return { status, body, first, curl: "curl -i '" + origin + "/api/base-token-watch?" + params + "'" };
   });
   const safe = (v: unknown) => JSON.stringify(v).replaceAll("<", "\\u003c");
   const delta = sample.historicalResponse.supplyDelta as { percentTruncated6: string; units: string };
@@ -57,6 +58,20 @@ article{padding:22px 26px}
 .hero .controls{border-top:1px solid #39556f;padding-top:12px}
 .chip{background:#183e5f;color:#ddecff;padding:4px 12px;border-radius:8px}
 button,summary{cursor:pointer}
+.entry{margin-top:14px;display:flex;align-items:center;gap:9px}
+input{box-sizing:border-box;min-width:0;flex:1;border:1px solid #b8cadd;border-radius:8px;font:15px ui-monospace,monospace;padding:11px 9px;color:#16375d}
+input[aria-invalid=true]{border-color:#ac2727}
+button:disabled{cursor:default;color:#758295;background:#e7ecf1}
+#reset{font-size:14px;padding:7px 12px}
+#warn{color:#a12624;margin-top:6px;font-size:14px}
+#nextInfo{font-size:14px;margin-top:5px}
+#curl:empty{display:none}
+#curl{word-break:break-all}
+#quoteHelp{margin-top:9px}
+#quoteHelp,footer{overflow-wrap:anywhere}
+#quote h2{font-size:18px}
+#quote .line{gap:6px}
+@media(max-width:480px){.entry{flex-wrap:wrap}input{flex-basis:100%;font-size:16px}#reset{padding:4px 10px}}
 button{font:inherit;font-size:15px;color:#132c45;border:1px solid #bacbdb;background:white;padding:8px 16px;border-radius:9px}
 button:hover{border-color:#1552da}
 button[aria-pressed=true]{background:#154adc;color:white;border-color:#154adc}
@@ -85,7 +100,7 @@ button{padding:8px 4px;font-size:14px}
 <body><main>
 <header><b class="logo"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#154adc"/><path d="M4 17h6l4-9 4 16 4-10 2 3h4" fill="none" stroke="white" stroke-width="2.4" stroke-linejoin="round"/></svg>Base Token Watch</b><a class="lang" href="?lang=${ja ? "en" : "ja"}&amp;ref=${ref}">${t("日本語", "English")}</a></header>
 <h1>${t("Would this change trigger a charge?", "どんな変化で再照会の料金がかかる？")}</h1>
-<p class="hint">${t("Free demo using two historical Base USDC blocks. No wallet or payment required.", "BaseのUSDCの実例で試せる無料デモです。ウォレット接続も支払いも不要です。")}</p>
+<p class="hint">${t("Track changes in Base ERC-20 controls and total supply. Free USDC replay, no wallet needed.", "Baseのトークンの管理権限や発行量を2時点で比べます。USDCの無料デモにウォレットは不要です。")}</p>
 <div class="prices"><p><b>${t("Initial report", "初回レポート")}</b>　${price}</p><p><b>${t("Follow-up using next", "再照会（next 使用）")}</b>　${t(price + " per match, otherwise free", "条件一致で " + price + "、該当なしは無料")}</p></div>
 <section>
 <article class="hero">
@@ -96,23 +111,38 @@ button{padding:8px 4px;font-size:14px}
 <article>
 <h2>${t("Choose a net supply threshold", "発行量の変化を拾う条件")}</h2>
 <nav aria-label="${t("Supply threshold", "発行量の条件")}">${options.map(([, label], i) => '<button aria-pressed="' + (i === 0) + '">' + label + "</button>").join("")}</nav>
-<div id="result" aria-live="polite"><div class="line"><strong id="cost">0 USDC</strong><b id="code">404 · NO_MATCH</b></div><p id="why"></p></div>
+<div id="result" aria-live="polite"><div class="line"><strong id="cost">0 USDC</strong><b id="code">404 · NO_MATCH</b></div><p id="why"></p><p id="nextInfo"></p></div>
 <p class="hint">${t("Control or decimal changes always qualify. On no match, keep the earlier baseline to accumulate smaller net changes.", "管理項目や小数桁の変更は常に対象です。該当なしの場合は基準を動かさず、次回も同じ時点からの純増減を比べます。")}</p>
 <details><summary>${t("Inspect the replayed JSON", "再照会の回答を見る（JSON）")}</summary><pre id="json"></pre></details>
 </article></section>
-<section><article>
-<div class="line"><h2>${t("Get an initial quote", "初回料金を確認する")}</h2><button id="copy">${t("Copy curl", "コピー")}</button></div>
+<section><article id="quote">
+<div class="line"><h2>${t("Build a quote request", "見積もり用コマンドを作る")}</h2><button id="copy">${t("Copy curl", "コピー")}</button></div>
+<div class="entry"><input id="address" spellcheck="false" autocomplete="off" aria-label="${t("Base token contract address", "Baseのトークンのコントラクトアドレス")}" value="${address}"><button id="reset">${t("Use USDC", "USDCに戻す")}</button></div>
+<p class="hint" id="quoteHelp">${t("Paste your Base token contract address. This only changes the command on this device. The replay stays on USDC.", "Baseのトークンのコントラクトアドレスを入力できます。端末内でコマンドだけを変更します。デモのデータはUSDCのままです。")}</p>
+<p id="warn" role="alert" hidden>${t("Enter a nonzero address with 0x and 40 hex digits.", "0xから始まる40桁の16進数を入力してください。ゼロアドレスは使えません。")}</p>
 <pre id="curl"></pre>
 <p class="hint">${t("Plain curl only requests a price (HTTP 402). An x402 client must authorize each call.", "通常のcurlは見積もり（HTTP 402）だけです。実際に照会するには、毎回x402対応クライアントで承認します。")}</p>
-<p style="margin-top:12px">${t("An initial report compares the safe block with 432,000 blocks earlier and costs " + price + " even if unchanged. For follow-ups, send the returned next object as the entire POST body.", "初回はBaseのsafeブロックと432,000ブロック前を比較し、変化がなくても " + price + " かかります。再照会では前回の回答の next をそのままPOSTの本文にしてください。")}</p>
-<details><summary>${t("Inspect initial sample JSON", "初回回答の無料見本（JSON）")}</summary><pre id="first"></pre></details>
+<p style="margin-top:12px">${t("An initial report compares the safe block with 432,000 blocks earlier and costs " + price + " even if unchanged. For follow-ups, POST the returned next object as the entire body. Omitting it restarts initial pricing.", "初回はBaseのsafeブロックと432,000ブロック前を比較し、変化がなくても " + price + " かかります。再照会では回答の next をそのままPOSTの本文にします。省略すると再び初回料金がかかります。")}</p>
+<details><summary>${t("Inspect the USDC initial report", "USDCの初回回答を見る（JSON）")}</summary><pre id="first"></pre></details>
 </article></section>
 <footer>${t("On-demand comparisons only. Reversals between blocks, custom roles and changes inside a beacon may be missed. No safety verdict. Confirm settlement before retrying an uncertain payment.", "照会した2時点の比較です。途中で戻った変更、独自権限、ビーコンの内部変更は見逃す場合があります。安全性の判定はしません。決済結果が不明なときは再署名前に支払い状況を確認してください。")}</footer>
 </main><script>
 const rows=${safe(rows)},byId=id=>document.getElementById(id);
 const options=[...document.querySelectorAll("nav button")];
 const label=byId("copy").textContent;
-byId("first").textContent=JSON.stringify(${safe(sample.historicalResponse)},null,2);
+const token=byId("address"),usdc="${address}";
+let current=0;
+function quote(){
+ const v=token.value.trim();
+ const valid=/^0x[0-9a-fA-F]{40}$/.test(v)&&!/^0x0{40}$/.test(v);
+ token.setAttribute("aria-invalid",String(!valid));
+ byId("warn").hidden=valid;
+ byId("copy").disabled=!valid;
+ byId("curl").textContent=valid?rows[current].curl.replace(usdc,v):"";
+ byId("copy").textContent=label;
+}
+token.oninput=quote;
+byId("reset").onclick=()=>{token.value=usdc;quote()};
 function select(i){
  const r=rows[i],ok=r.status===200;
  options.forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
@@ -121,8 +151,10 @@ function select(i){
  byId("result").dataset.hit=ok?"yes":"no";
  byId("why").textContent=${safe(ja ? ["純減は1％未満です。再照会は無料です。", "純減が0.1％を超えたため、発行量の変化が課金対象です。", "増減があれば、変化の大きさにかかわらず対象です。", "管理項目と小数桁に変化はありません。"] : ["The decrease was under 1%. No settlement.", "The decrease exceeded 0.1%. Supply change qualifies.", "Any nonzero movement qualifies.", "No control or decimal changes."])}[i];
  byId("json").textContent=JSON.stringify(r.body,null,2);
- byId("curl").textContent=r.curl;
- byId("copy").textContent=label;
+ byId("first").textContent=JSON.stringify(r.first,null,2);
+ byId("nextInfo").textContent=(ok?"${t("New baseline", "次回はここから比較")}":"${t("Keep baseline", "比較基準を維持")}")+"  #"+r.body.next.sinceBlock;
+ current=i;
+ quote();
 }
 options.forEach((b,i)=>b.onclick=()=>select(i));
 select(0);
