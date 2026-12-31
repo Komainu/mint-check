@@ -104,6 +104,13 @@ export function buildWellKnownX402(products: readonly Product[]) {
  */
 /** 説明文（マニフェストで固定）のあとに足す、SKILL.md だけの補足と入力例 */
 const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, string> | (() => Record<string, string>) }> = {
+  "base-token-check": {
+    note: "Need to track this token after your check? Try the Base Token Watch replay: /api/base-token-watch/demo?ref=check",
+  },
+  "base-token-watch": {
+    note: "Try /api/base-token-watch/demo?ref=guide or /api/base-token-watch/sample?ref=guide for free. Each live request needs x402 authorization. Save next per token, then POST it as the entire body. Keep next on 404 NO_MATCH. Do not restart or sign again if settlement is uncertain.",
+    example: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", supplyBps: "100", ref: "guide" },
+  },
   "mint-check": {
     note: "Also returns holder concentration from an NFT indexer (`mint.holderConcentration`: holder count, top-1 and top-10 share, top holders marked owner/deployer) with flags `TOP_HOLDER_LARGE_SHARE` and `TOP10_HOLD_MAJORITY`.",
     example: { address: "0x9e7a06c281355f60570e47a12650c89fe1d36ff3" },
@@ -127,7 +134,7 @@ export function buildSkillMd(products: Product[]): string {
     "",
     "# AI Agent Shop: on-chain pre-checks on Base",
     "",
-    "Facts only, not advice. Every response lists what could not be measured in `notMeasured`, and risks in `flags` (machine-readable `code` plus a short `note`).",
+    "Facts only, not advice. Where supported, responses list what could not be measured in `notMeasured`, and risks in `flags` (machine-readable `code` plus a short `note`).",
     "",
     "## How to pay",
     "",

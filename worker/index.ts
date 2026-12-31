@@ -21,6 +21,7 @@ import { getBuilderCode } from "../lib/shop/builder-code";
 import { setBackgroundRunner } from "../lib/shop/background";
 import { productPath, type Product } from "../lib/shop/types";
 import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
+import { demo } from "../lib/products/base-token-watch/demo";
 import { watchSample } from "../lib/products/base-token-watch/product";
 import { isSource } from "../lib/products/base-token-watch/sources";
 import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
@@ -179,6 +180,7 @@ for (const path of ["/SKILL.md", "/llms.txt", "/api/discovery/skill"])
     c.body(buildSkillMd(PRODUCTS), 200, { ...PUBLIC_HEADERS, "content-type": "text/markdown; charset=utf-8" }),
   );
 
+app.get("/api/base-token-watch/demo", c => demo(c.req.raw));
 app.get("/api/base-token-watch/sample", c => c.json(watchSample(publicOrigin(), c.req.query("ref")), 200, PUBLIC_HEADERS));
 
 // Hyperliquid Funding Radar の無料の見本（上位3件）。料金所の外に置く
