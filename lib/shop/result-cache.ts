@@ -15,7 +15,7 @@ export const DEFAULT_TTL_MS = 60_000;
  * 商品ごとの使い回し時間。x402 Seller Check は使い回さない
  * （売り手が設定を直してすぐ確かめ直すことが多く、古い結果を返すと混乱させるため）。
  */
-export const TTL_BY_SLUG: Record<string, number> = { "x402-seller-check": 0, "base-token-watch": 0 };
+export const TTL_BY_SLUG: Record<string, number> = { "x402-seller-check": 0, "base-token-watch": 0, "base-usdc-reconcile": 0 };
 const MAX = 500;
 
 type Result = { status: number; body: unknown };

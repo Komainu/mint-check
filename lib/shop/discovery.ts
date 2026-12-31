@@ -70,7 +70,12 @@ function operation(p: Product, method: "get" | "post") {
         "409": { description: "Baseline mismatch or no newer block. No settlement." },
         "422": { description: "Token or control data unavailable. No settlement." },
       } : {}),
-      "502": { description: "Upstream failure. Not charged." },
+      ...(p.slug === "base-usdc-reconcile" ? {
+        "404": { description: "No match in this interval. No settlement. Does not prove nonpayment." },
+        "409": { description: "Wait for the entire interval to reach the safe head. No settlement." },
+        "422": { description: "Narrow the interval or add sender. No settlement." },
+        "502": { description: "Incomplete Base data. No settlement on RPC_UNAVAILABLE. Check any ambiguous payment separately." },
+      } : { "502": { description: "Upstream failure. Not charged." } }),
     },
   };
 }
@@ -106,6 +111,9 @@ export function buildWellKnownX402(products: readonly Product[]) {
 const SKILL_EXTRAS: Record<string, { note?: string; example?: Record<string, string> | (() => Record<string, string>) }> = {
   "base-token-check": {
     note: "Need to track this token after your check? Try the Base Token Watch replay: /api/base-token-watch/demo?ref=check",
+  },
+  "base-usdc-reconcile": {
+    note: "Preview /api/base-usdc-reconcile/sample without payment. Prefer JSON POST. Use the original payTo and USDC sender. Wait on 409, narrow on 422. Review candidates locally in /api/base-usdc-reconcile/demo before contacting the seller. Do not infer nonpayment from a missing result.",
   },
   "base-token-watch": {
     note: "Try /api/base-token-watch/demo?ref=guide or /api/base-token-watch/sample?ref=guide for free. Each live request needs x402 authorization. Save next per token, then POST it as the entire body. Keep next on 404 NO_MATCH. Do not restart or sign again if settlement is uncertain.",

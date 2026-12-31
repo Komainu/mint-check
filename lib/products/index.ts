@@ -21,8 +21,9 @@ import { japanStockScreener } from "./japan-stock-screener/product";
 import { usIpoPipeline } from "./us-ipo-pipeline/product";
 
 import { baseTokenWatch } from "./base-token-watch/product";
+import { baseUsdcReconcile } from "./base-usdc-reconcile/product";
 
-export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch, japanCorporateEventWatch, japanCompanyFinancials, japanEquityOfferingWatch, japanCompanyDossier, japanShareholderMap, japanFilingFeed, japanStockScreener, usIpoPipeline, baseTokenWatch];
+export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch, japanCorporateEventWatch, japanCompanyFinancials, japanEquityOfferingWatch, japanCompanyDossier, japanShareholderMap, japanFilingFeed, japanStockScreener, usIpoPipeline, baseTokenWatch, baseUsdcReconcile];
 
 export function findProduct(slug: string): Product | undefined {
   return PRODUCTS.find(p => p.slug === slug);
