@@ -24,6 +24,7 @@ import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
 import { demo } from "../lib/products/base-token-watch/demo";
 import { watchSample } from "../lib/products/base-token-watch/product";
 import { reconcileSample } from "../lib/products/base-usdc-reconcile/product";
+import { demo as reconcileDemo } from "../lib/products/base-usdc-reconcile/demo";
 import { isSource } from "../lib/products/base-token-watch/sources";
 import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
 import { runStakeWatchSample } from "../lib/products/japan-large-holding-watch/product";
@@ -184,6 +185,7 @@ for (const path of ["/SKILL.md", "/llms.txt", "/api/discovery/skill"])
 app.get("/api/base-token-watch/demo", c => demo(c.req.raw));
 app.get("/api/base-token-watch/sample", c => c.json(watchSample(publicOrigin(), c.req.query("ref")), 200, PUBLIC_HEADERS));
 app.get("/api/base-usdc-reconcile/sample", c => c.json(reconcileSample(), 200, PUBLIC_HEADERS));
+app.get("/api/base-usdc-reconcile/demo", c => reconcileDemo(c.req.raw));
 
 // Hyperliquid Funding Radar の無料の見本（上位3件）。料金所の外に置く
 app.get("/api/hyperliquid-funding-radar/sample", async c => {
