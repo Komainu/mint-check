@@ -48,7 +48,8 @@ function rpc(url: string) {
     const requests = calls.map(([method, params], id) => ({ method, params, jsonrpc: "2.0", id }));
     const res = await fetch(url, {
       method: "POST",
-      redirect: "error",
+      // 互換日2026-11-01のWorkersでも転送を追わず、3xxはlimitedJsonのok検査で拒否。
+      redirect: "manual",
       headers: { "content-type": "application/json" },
       signal,
       body: JSON.stringify(calls.length === 1 ? requests[0] : requests),

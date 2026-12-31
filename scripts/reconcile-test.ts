@@ -89,6 +89,9 @@ async function main() {
       return Response.json({ success: true, network, payer, transaction: "0x" + "a".repeat(64) });
     }
     assert.equal(u, "https://rpc.invalid");
+    assert.equal(init?.redirect, "manual");
+    if (fault === "redirect")
+      return new Response(null, { status: 307, headers: { location: "https://redirect.invalid" } });
     reads++;
     if (fault === "rate") return new Response(null, { status: 429 });
     const request = JSON.parse(String(init?.body));
@@ -199,7 +202,17 @@ async function main() {
     );
   }
   clearCache();
-  for (const problem of ["chain", "rate", "stale", "clock", "incomplete", "removed", "duplicate", "recipient"]) {
+  for (const problem of [
+    "chain",
+    "redirect",
+    "rate",
+    "stale",
+    "clock",
+    "incomplete",
+    "removed",
+    "duplicate",
+    "recipient",
+  ]) {
     fault = problem;
     const failure = await read(q);
     const stage =
