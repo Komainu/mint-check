@@ -6,7 +6,7 @@ import { reconcile, seconds, bounds } from "../lib/products/base-usdc-reconcile/
 import { run as read, decodeLogs } from "../lib/products/base-usdc-reconcile/rpc";
 import { baseUsdcReconcile, historical } from "../lib/products/base-usdc-reconcile/product";
 import fixture from "../lib/products/base-usdc-reconcile/fixture.json";
-import { TTL_BY_SLUG } from "../lib/shop/result-cache";
+import { clearCache, TTL_BY_SLUG } from "../lib/shop/result-cache";
 import { takeTarget } from "../lib/shop/query-log";
 const q = fixture.q,
   origin = "https://shop.invalid",
@@ -109,6 +109,7 @@ async function main() {
     );
     const e = logs[0];
     if (fault === "removed") logs = [{ ...e, removed: true }];
+    if (fault === "short") logs = logs.slice(0, -1);
     if (fault === "duplicate") logs = [e, e];
     if (fault === "recipient") logs = [{ ...e, topics: [TRANSFER, word(q.sender), word(q.sender)] }];
     if (fault === "broad") logs = Array.from({ length: 101 }, (_, i) => ({ ...e, logIndex: hex(i) }));
@@ -165,6 +166,35 @@ async function main() {
   ])
     check("誤ったPOST", (await app.request(url, { method: "POST", body })).status === 400);
   check("署名検証もRPCもなし", reads === 0 && verifies === 0);
+  const health = origin + "/api/health?check=base-usdc-reconcile";
+  const diagnosis = await app.request(health + "&radiusSec=1&recipient=bad");
+  const healthBody = (await diagnosis.json()) as any;
+  check(
+    "稼働確認は指定を受けず実例の90件のみ",
+    diagnosis.status === 200 &&
+      healthBody.matched === 90 &&
+      healthBody.ok === true &&
+      !JSON.stringify(healthBody).includes("0x"),
+  );
+  const once = reads;
+  check("稼働確認の連打でRPCを増やさない", (await app.request(health)).status === 200 && once === reads && once === 3);
+  for (const problem of ["short", "rate"]) {
+    clearCache();
+    fault = problem;
+    const unavailable = await app.request(health);
+    const readCount = reads;
+    check(
+      "稼働確認で不一致・障害を区別 " + problem,
+      unavailable.status === 503 &&
+        ((await unavailable.json()) as any).code ===
+          (problem === "short" ? "REFERENCE_MISMATCH" : "REFERENCE_UNAVAILABLE"),
+    );
+    check(
+      "失敗も共有し署名検証と決済なし " + problem,
+      (await app.request(health)).status === 503 && readCount === reads && !verifies && !payments.length,
+    );
+  }
+  clearCache();
   for (const problem of ["chain", "rate", "stale", "clock", "incomplete", "removed", "duplicate", "recipient"]) {
     fault = problem;
     check("取得失敗 " + problem, (await read(q)).status === 502);

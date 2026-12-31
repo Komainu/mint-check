@@ -23,6 +23,7 @@ import { productPath, type Product } from "../lib/shop/types";
 import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
 import { demo } from "../lib/products/base-token-watch/demo";
 import { watchSample } from "../lib/products/base-token-watch/product";
+import { verifyReference } from "../lib/products/base-usdc-reconcile/health";
 import { reconcileSample } from "../lib/products/base-usdc-reconcile/product";
 import { demo as reconcileDemo } from "../lib/products/base-usdc-reconcile/demo";
 import { isSource } from "../lib/products/base-token-watch/sources";
@@ -106,6 +107,15 @@ for (const path of ["/favicon.ico", "/favicon.png"])
   app.get(path, c => c.body(FAVICON, 200, { "content-type": "image/png", "cache-control": "public, max-age=86400" }));
 
 app.get("/api/health", async c => {
+  if (c.req.query("check") === "base-usdc-reconcile") {
+    // 同じインスタンス内では失敗も含めて15分共有。通常の稼働確認には通信を足さない。
+    const { result, hit } = await cached("health:base-usdc-reconcile", async () =>
+      ({ status: 200, body: await verifyReference() }), { ttlMs: 900_000 });
+    const report = result.body as Awaited<ReturnType<typeof verifyReference>>;
+    return c.json({ ...report, cached: hit, version: pkg.version }, report.ok ? 200 : 503, {
+      "cache-control": "no-store",
+    });
+  }
   const started = Date.now();
   let blockNumber: string | null = null;
   try {

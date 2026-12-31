@@ -3,11 +3,11 @@
 x402で情報を1回ごとに売る店です。商品ごとに有料APIを持ち、料金所・カタログ（Bazaar）登録・OpenSea（ERC-8257）のマニフェストは店の共通部分が受け持ちます。
 企画・成績・判断の記録は Notion の「AIエージェントの店（x402）」にあります。
 
-## Base USDC Reconcile（19号・開発版）
+## Base USDC Reconcile（19号）
 
 x402 の決済中に応答が途切れ、取引番号が手元にないときに使います。Base のネイティブ USDC の送金記録を、受取先・正確な金額・おおよその時刻から探します。買い手と販売者の両方が使えます。
 
-- `npm run dev` で開発サーバーを起動し、`/api/base-usdc-reconcile/demo?lang=ja`（英語は `/demo` の言語指定なし）、`/api/base-usdc-reconcile/sample`（固定JSON）を開きます。デモ・見本は無料で、外部APIを呼びません。
+- [日本語の無料デモ](https://mint-check.xakahiro.workers.dev/api/base-usdc-reconcile/demo?lang=ja) · [English demo](https://mint-check.xakahiro.workers.dev/api/base-usdc-reconcile/demo) · [固定JSON](https://mint-check.xakahiro.workers.dev/api/base-usdc-reconcile/sample)。デモ・見本は無料で、外部APIを呼びません。
 - 2026年12月30日 23:46:14 JST を中心とする実例では、同じ送金元から同じ受取先に 0.002 USDC が前後5分で90件、前後30秒で5件、前後5秒で1件ありました。検索後の絞り込み、CSV保存、問い合わせ文の作成は端末内で行います。実例と実際の注文の対応は不明です。
 - **候補1件でも、注文の決済や納品は未確認です。** 0件も未払いを証明しません。リレイヤーのアドレスと USDC の送金元は異なる場合があります。元の注文番号・販売者の記録と照合してください。
 
@@ -32,7 +32,9 @@ curl -i -H 'Content-Type: application/json' -d '{"recipient":"0x9fb365e4e9385e2a
 
 検索には事前に x402 の承認が必要です。署名後に通信が途切れた場合や決済仲介側の応答が不明な場合は、上のアプリ固有エラーと区別し、再署名の前に決済を別途確認してください。`count` は送金ログ数、`transactionCount` は重複を除く取引数です。1つの取引に複数のログが含まれることがあります。照合条件を店の売上記録には残しません。ノード側には検索するブロック範囲と対象アドレスを送ります。
 
-### 公開前の確認
+### 公開前後の確認
+
+- Workers の `/api/health?check=base-usdc-reconcile` は固定の10分間を本番と同じ処理で読み、90件すべての取引番号・ブロック・ログ番号・送金元・時刻と時差を検証します。検索条件を指定できません。成功・失敗とも同じインスタンス内で15分間共有し、確認時刻を返します。決済の確認は含みません。
 
 - `npm test` は決済仲介とデータ取得を模擬します。`node --import tsx scripts/reconcile-smoke.ts` は指定した RPC から実例を再取得し、全候補を照合します。秘密鍵は不要です。公開前に本番用の接続先でも実行してください。
 - 接続先は `USDC_RECONCILE_RPC_URL`、`BASE_RPC_URL`、公開の `https://base-rpc.publicnode.com` の優先順です。失敗時は別の接続先に自動転送しません。Base の safe 指定、4件のバッチ、最大3,000ブロックの eth_getLogs が必要です。上限はログ1,000件未満、応答1.5 MBまで。上流が件数を黙って切り捨てる構成は使えません。
