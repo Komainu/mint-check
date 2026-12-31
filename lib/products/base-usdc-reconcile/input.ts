@@ -17,6 +17,7 @@ export function parse(input: ProductInput): Query | string {
     return "Unexpected field. Use only recipient, amountUsdc, at, sender and radiusSec.";
   if (!recipient || !validAddress(recipient)) return "Use the nonzero recipient address on Base.";
   if (sender != null && !validAddress(sender)) return "Omit sender or supply a nonzero Base address.";
+  if (sender?.toLowerCase() === recipient.toLowerCase()) return "Self-transfers are excluded.";
   if (!amountUsdc || !new RegExp(AMOUNT).test(amountUsdc))
     return "Pass amountUsdc as a positive decimal string with at most 6 decimal places.";
   const [whole, fraction = ""] = amountUsdc.split(".");

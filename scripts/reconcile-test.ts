@@ -119,6 +119,24 @@ async function main() {
   const nextRoute = await import("../app/api/base-usdc-reconcile/route");
   const get = (s: string) => app.request(url + s);
   const free = await get("/sample");
+  const { GET: demo } = await import("../app/api/base-usdc-reconcile/demo/route");
+  for (const lang of ["ja", "en"]) {
+    const path = "/demo?lang=" + lang + "&ref=untrusted";
+    const ui = await get(path);
+    const html = await ui.text();
+    check(
+      "デモは日英とも同一内容で無料 " + lang,
+      ui.status === 200 &&
+        html === (await demo(new Request(url + path)).text()) &&
+        html.includes(lang === "ja" ? "取引番号なし" : "Lost the transaction") &&
+        !html.includes("untrusted") &&
+        !ui.headers.has("payment-required"),
+    );
+    check(
+      "デモは外部通信を既定で禁止 " + lang,
+      !!ui.headers.get("content-security-policy")?.includes("default-src 'none'"),
+    );
+  }
   check("固定見本は無料", free.status === 200 && ((await free.json()) as any).response.count === 1);
   for (const patch of [
     { at: "2026-02-30T10:00:00Z" },
@@ -127,12 +145,17 @@ async function main() {
     { amountUsdc: "1e-3" },
     { amountUsdc: "1.0000001" },
     { sender: "" },
+    { sender: q.recipient },
     { recipient: "0x" + "0".repeat(40) },
     { radiusSec: "301" },
     { radiusSec: "0" },
     { at: "2026-11-05T07:00:00Z" },
   ])
     check("誤入力 " + JSON.stringify(patch), (await get("?" + new URLSearchParams({ ...q, ...patch }))).status === 400);
+  check(
+    "POSTに検索条件を混在させない",
+    (await app.request(url + "?radiusSec=60", { method: "POST", body: JSON.stringify(q) })).status === 400,
+  );
   check("重複項目", (await get("?" + new URLSearchParams(q) + "&radiusSec=5")).status === 400);
   for (const body of [
     "{",
