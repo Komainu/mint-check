@@ -20,7 +20,9 @@ import { japanFilingFeed } from "./japan-filing-feed/product";
 import { japanStockScreener } from "./japan-stock-screener/product";
 import { usIpoPipeline } from "./us-ipo-pipeline/product";
 
-export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch, japanCorporateEventWatch, japanCompanyFinancials, japanEquityOfferingWatch, japanCompanyDossier, japanShareholderMap, japanFilingFeed, japanStockScreener, usIpoPipeline];
+import { baseTokenWatch } from "./base-token-watch/product";
+
+export const PRODUCTS: Product[] = [mintCheck, x402SellerCheck, tokenizedStockCheck, hyperliquidFundingRadar, baseTokenCheck, japanIpoFacts, japanLargeHoldingWatch, japanTenderOfferWatch, japanShareBuybackWatch, japanCorporateEventWatch, japanCompanyFinancials, japanEquityOfferingWatch, japanCompanyDossier, japanShareholderMap, japanFilingFeed, japanStockScreener, usIpoPipeline, baseTokenWatch];
 
 export function findProduct(slug: string): Product | undefined {
   return PRODUCTS.find(p => p.slug === slug);

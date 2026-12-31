@@ -65,6 +65,11 @@ function operation(p: Product, method: "get" | "post") {
       },
       "400": { description: "Invalid input. Not charged." },
       "402": { description: "Payment Required (x402 v2, PAYMENT-REQUIRED header)." },
+      ...(p.slug === "base-token-watch" ? {
+        "404": { description: "NO_MATCH. Keep next. No settlement." },
+        "409": { description: "Baseline mismatch or no newer block. No settlement." },
+        "422": { description: "Token or control data unavailable. No settlement." },
+      } : {}),
       "502": { description: "Upstream failure. Not charged." },
     },
   };

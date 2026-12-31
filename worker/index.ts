@@ -21,6 +21,8 @@ import { getBuilderCode } from "../lib/shop/builder-code";
 import { setBackgroundRunner } from "../lib/shop/background";
 import { productPath, type Product } from "../lib/shop/types";
 import { FAVICON_PNG_BASE64 } from "../lib/shop/favicon";
+import { watchSample } from "../lib/products/base-token-watch/product";
+import { isSource } from "../lib/products/base-token-watch/sources";
 import { runRadarSample } from "../lib/products/hyperliquid-funding-radar/product";
 import { runStakeWatchSample } from "../lib/products/japan-large-holding-watch/product";
 import { runTenderSample } from "../lib/products/japan-tender-offer-watch/product";
@@ -177,6 +179,8 @@ for (const path of ["/SKILL.md", "/llms.txt", "/api/discovery/skill"])
     c.body(buildSkillMd(PRODUCTS), 200, { ...PUBLIC_HEADERS, "content-type": "text/markdown; charset=utf-8" }),
   );
 
+app.get("/api/base-token-watch/sample", c => c.json(watchSample(publicOrigin(), c.req.query("ref")), 200, PUBLIC_HEADERS));
+
 // Hyperliquid Funding Radar の無料の見本（上位3件）。料金所の外に置く
 app.get("/api/hyperliquid-funding-radar/sample", async c => {
   const { result } = await cached("hyperliquid-funding-radar:sample", () =>
@@ -215,7 +219,7 @@ app.get("/api/japan-corporate-event-watch/sample", async c => {
  * 402 を返したとき・支払いの見出し付きのときに、日付・商品・経路ごとの数を1つ足す（CMD-36）。
  * 返事のあとで書く。失敗しても客への返事には影響しない。相手のアドレス・IP は保存しない。
  */
-function countVisit(c: Context, slug: string, status: number) {
+function countVisit(c: Context, slug: string, status: number, ref?: string | null) {
   try {
     const store = getVisitStatsStore();
     if (!store) return;
@@ -226,6 +230,7 @@ function countVisit(c: Context, slug: string, status: number) {
       clientHeader: c.req.header("x-shop-client") ?? null,
       paymentHeader: c.req.header("payment-signature") ?? c.req.header("x-payment") ?? null,
     });
+    if (e && slug === "base-token-watch" && isSource(ref) && e.via === "direct") e.via = ref;
     if (e) runInBackground(() => store.record(e));
   } catch (e) {
     console.error("[visit-stats]", String(e));
@@ -312,6 +317,10 @@ function mountProduct(product: Product) {
   // 料金所は最初の呼び出しで組み立てる（環境変数が入ってから）
   let gate: MiddlewareHandler | null = null;
   app.use(path, async (c, next) => {
+    const checked = await product.preflight?.(c.req.raw);
+    if (checked && "error" in checked) {
+      return c.json({ code: "INVALID_QUERY", error: checked.error, charged: false }, 400);
+    }
     if (!gate) {
       try {
         gate = paymentMiddleware(buildRoutes(product), sharedResourceServer());
@@ -320,7 +329,7 @@ function mountProduct(product: Product) {
       }
     }
     const res = await gate(c, next);
-    countVisit(c, product.slug, (res instanceof Response ? res : c.res).status);
+    countVisit(c, product.slug, (res instanceof Response ? res : c.res).status, checked?.input.ref);
     return res;
   });
   const handler = async (c: Context) => {

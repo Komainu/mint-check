@@ -42,6 +42,9 @@ export interface Product {
     outputs: Record<string, unknown>;
   };
 
+  /** 登録した商品だけ、見積もり前に入力を検査する */
+  preflight?: (request: Request) => Promise<{ error: string } | { input: ProductInput }>;
+
   /** 支払い済みの呼び出しで実行する本体 */
   run: (input: ProductInput) => Promise<ProductResult>;
 }

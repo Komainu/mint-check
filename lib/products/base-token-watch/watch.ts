@@ -125,7 +125,7 @@ export async function runWatch(input: ProductInput, reader = baseReader()): Prom
       after.block.time !== end.time ||
       before.block.number !== start ||
       after.block.number !== end.number ||
-      Date.parse(before.block.time) >= Date.parse(end.time)
+      Date.parse(before.block.time) > Date.parse(end.time)
     )
       throw Error();
     if (q.sinceHash && before.block.hash !== q.sinceHash)

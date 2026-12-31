@@ -17,7 +17,11 @@
 import { isKnownCrawler } from "./sales-log";
 import { viaTag } from "./query-log";
 
-export type Via = "mcp" | "direct";
+import { isSource, SOURCES } from "../products/base-token-watch/sources";
+export type Via = "mcp" | "direct" | (typeof SOURCES)[number];
+function validVia(product: string, via: unknown): via is Via {
+  return via === "mcp" || via === "direct" || (product === "base-token-watch" && isSource(via));
+}
 
 export type VisitEvent = {
   day: string; // YYYY-MM-DD（日本時間）
@@ -128,7 +132,7 @@ export async function readFromStorage(storage: KeyValueStorage, from: string, to
   const rows: VisitRow[] = [];
   for (const [key, c] of m) {
     const [day, product, via] = key.split("|");
-    if (!day || !product || (via !== "mcp" && via !== "direct")) continue;
+    if (!day || !product || !validVia(product, via)) continue;
     rows.push({ day, product, via, ...EMPTY_COUNTS, ...c });
   }
   return rows.sort((a, b) => (a.day + a.product + a.via).localeCompare(b.day + b.product + b.via));
@@ -233,7 +237,7 @@ export function parseEvent(x: unknown): VisitEvent | null {
   if (!e || typeof e !== "object") return null;
   if (typeof e.day !== "string" || !DAY.test(e.day)) return null;
   if (typeof e.product !== "string" || !SLUG.test(e.product)) return null;
-  if (e.via !== "mcp" && e.via !== "direct") return null;
+  if (!validVia(e.product, e.via)) return null;
   for (const k of ["is402", "hasPayment", "paidOk", "crawler"] as const) if (typeof e[k] !== "boolean") return null;
   return { day: e.day, product: e.product, via: e.via, is402: e.is402!, hasPayment: e.hasPayment!, paidOk: e.paidOk!, crawler: e.crawler! };
 }

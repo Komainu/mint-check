@@ -47,6 +47,10 @@ export function createPaidRoute(product: Product): { GET: Handler; POST: Handler
   // 初回の呼び出し時に組み立てる（ビルド時に外部へ接続しないため）
   let paid: Handler | null = null;
   async function entry(request: NextRequest): Promise<NextResponse> {
+    const checked = await product.preflight?.(request);
+    if (checked && "error" in checked) {
+      return NextResponse.json({ code: "INVALID_QUERY", error: checked.error, charged: false }, { status: 400 });
+    }
     if (!paid) {
       try {
         paid = withX402(handler, buildRoutes(product), sharedResourceServer()) as Handler;
