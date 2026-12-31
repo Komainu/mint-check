@@ -1,7 +1,60 @@
-# AIエージェントの店（x402）v0.18.3
+# AIエージェントの店（x402）v0.33.0
 
 x402で情報を1回ごとに売る店です。商品ごとに有料APIを持ち、料金所・カタログ（Bazaar）登録・OpenSea（ERC-8257）のマニフェストは店の共通部分が受け持ちます。
 企画・成績・判断の記録は Notion の「AIエージェントの店（x402）」にあります。
+
+## Base Token Watch（18号候補）
+
+Base の ERC-20 を定期的に調べるエージェント向けです。権限の詳細を調べるときは Base Token Check、前回からの変化を調べるときは Base Token Watch を使います。
+
+- [無料デモ](https://mint-check.xakahiro.workers.dev/api/base-token-watch/demo?lang=ja&ref=github) · [English demo](https://mint-check.xakahiro.workers.dev/api/base-token-watch/demo?ref=github) · [USDCの固定見本（JSON）](https://mint-check.xakahiro.workers.dev/api/base-token-watch/sample?ref=github) は本番反映後のURLです。開発中は `npm run dev` で同じパスをローカルで開けます。
+- デモは支払いもウォレット接続も不要です。2026年12月29〜30日のBase上のUSDCの実例では、発行量が約0.117%減りました。再照会で1%以上の変化を指定した場合は無料、0.1%以上なら課金対象です。試したいトークンのアドレスを入力すると、見積もり用コマンドだけを端末内で作り直します。
+
+### 料金と手順
+
+| 入力と結果 | 返す内容 | 決済 |
+|---|---|---|
+| 初回（`sinceBlock` なし） | 変化がなくても、safe ブロックと432,000ブロック前の比較結果 | 0.005 USDC |
+| 再照会（`sinceBlock` あり）で条件に一致 | 変更点、比較した値、次回の基準 | 0.005 USDC |
+| 再照会で該当なし | 404 `NO_MATCH` と元の基準 | 0 |
+| 入力不備、基準の相違、読取不能、上流障害 | 400 / 409 / 422 / 502 | 0 |
+
+1. 支払いを伴わない見積もりは次のコマンドで取得します（HTTP 402）。
+
+```bash
+curl -i 'https://mint-check.xakahiro.workers.dev/api/base-token-watch?address=0x833589fcd6edb6e08f4c7c32d4f71b54bda02913&supplyBps=100&ref=github'
+```
+
+2. 実際の照会には、毎回 x402 対応クライアントで支払いの承認が必要です。支払い先と金額を確認してください。以下は承認処理を行う fetch を引数で受け取る例です。初回の input には `{address, supplyBps: "100", ref: "github"}` を渡します。
+3. 回答の `next` をトークン別に保存し、次からはそのオブジェクトをそのまま input に渡します。**基準を省略すると再び初回料金がかかります。** 404 `NO_MATCH` は正常な結果です。基準を動かさず、小さな変化が積み上がったときに検出します。
+
+```js
+async function checkToken(fetchWithPayment, input) {
+  const response = await fetchWithPayment("https://mint-check.xakahiro.workers.dev/api/base-token-watch", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const report = await response.json();
+  if (response.status === 404 && report.code === "NO_MATCH" && report.next) {
+    return { next: report.next, report: null };
+  }
+  if (response.status !== 200 || !report.next) {
+    throw new Error(report.code || "Verify settlement before retrying");
+  }
+  return { next: report.next, report };
+}
+```
+
+- 既知の基準があれば、最初から10進数の `sinceBlock` と任意の `sinceHash` で再照会できます。409 `WAIT_FOR_BLOCK` なら基準を保って待ち、409 `BASELINE_MISMATCH` なら元のブロックを確認します。決済結果が不明な場合は再署名前に成立状況を確認してください。
+- `supplyBps` は `"100"` で1%以上（既定）、`"10"` で0.1%以上、`"0"` で任意の純増減、`"off"` で供給量を除外します。判定は丸め前の整数で行います。供給量ゼロからの増加は供給量が有効なら対象、比率は null です。
+- `owner()`、`paused()`、ERC-1967の実装先・管理者・ビーコン、旧式プロキシの実装先・管理者、小数桁の変更は発行量の条件によらず対象です。小数桁変更時は発行量の差を null とします。課金理由は `settlementReason` と `matchedFields`、取得できなかった項目は `notMeasured` で確認できます。
+- 自動通知はありません。2時点の間に元に戻った変更、独自権限、ビーコン内の変更は見逃し得ます。安全性や売買の判定はしません。
+- 過去のブロックを読めるBase RPCが必要です。既存の `BASE_RPC_URL` を利用します。新しいトークンではデプロイ後のブロックを基準にしてください。単体試験は `node --import tsx scripts/token-watch-test.ts` で実行できます。
+
+## 既存商品の例
+
+全商品は `/api/products` で確認できます。
 
 | 商品 | 有料API | 価格 | 状態 |
 |---|---|---|---|
@@ -143,6 +196,10 @@ B20 の役割（発行・停止・没収の担当者）はチェーン上で列�
 - `NOTION_TOKEN` が空なら何もしません。
 
 ## 変更履歴
+
+### v0.33.0（2026-12-31）Base Token Watch を追加
+
+- 初回と条件に一致した再照会は 0.005 USDC。無料の日英デモと JSON 見本、見積もり前の入力確認、紹介元別の集計、模擬決済を含む試験を追加。
 
 ### v0.32.4（2026-12-27）5号の窓口が0時台も答えるようにする
 
