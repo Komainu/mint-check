@@ -10,7 +10,7 @@ workers_dev = true
 [vars]
 X402_NETWORK = "eip155:8453"
 PAY_TO = "0xCBD946D0Dc0AD404939f5868D8d6EFEdaDA0F7e3"
-BASE_BUILDER_CODE = "bc_uzixj39i"
+BASE_BUILDER_CODE = "bc_egjr8jr9"
 
 [observability]
 enabled = true
