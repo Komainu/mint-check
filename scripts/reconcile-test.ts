@@ -32,7 +32,7 @@ function check(label: string, ok: boolean) {
 async function main() {
   process.env.BASE_RPC_URL = "https://shared.invalid";
   delete process.env.USDC_RECONCILE_RPC_URL;
-  check("共通RPCから独立した確認済みの接続先", reconcileRpcUrl() === "https://base-rpc.publicnode.com");
+  check("専用設定がなければ店の共通RPC", reconcileRpcUrl() === "https://shared.invalid");
   const query = parse(q);
   if (typeof query === "string") throw Error(query);
   check(
@@ -88,7 +88,8 @@ async function main() {
       payments.push(JSON.parse(String(init?.body)).paymentRequirements.amount);
       return Response.json({ success: true, network, payer, transaction: "0x" + "a".repeat(64) });
     }
-    assert.equal(u, "https://rpc.invalid");
+    assert.equal(u, process.env.USDC_RECONCILE_RPC_URL);
+    if (fault.startsWith("index")) assert.equal(u, "https://base-mainnet.g.alchemy.com/v2/test");
     assert.equal(init?.redirect, "manual");
     if (fault === "redirect")
       return new Response(null, { status: 307, headers: { location: "https://redirect.invalid" } });
@@ -105,6 +106,35 @@ async function main() {
         return { id, jsonrpc: "2.0", result: { number: hex(n), hash: word(hex(n)), timestamp: hex(t) } };
       });
       return Response.json(fault === "incomplete" ? batch.slice(1) : batch.reverse());
+    }
+    if (fault.startsWith("index")) {
+      const reply = { id: request.id, jsonrpc: "2.0" };
+      if (request.method === "eth_getLogs")
+        return Response.json(
+          { ...reply, error: { code: -32602, message: "10 block range for this plan" } },
+          { status: 400 },
+        );
+      assert.equal(request.method, "alchemy_getAssetTransfers");
+      const options = request.params[0];
+      assert.equal(options.fromAddress, q.sender);
+      assert.equal(options.toAddress, q.recipient);
+      assert.deepEqual(options.contractAddresses, [USDC]);
+      const transfers = events.map((e) => ({
+        blockNum: e.blockNumber,
+        hash: e.transactionHash,
+        uniqueId: e.transactionHash + ":log:" + Number(e.logIndex),
+        category: "erc20",
+        from: q.sender,
+        to: q.recipient,
+        rawContract: { value: e.data, address: e.address, decimal: "0x6" },
+      }));
+      if (fault === "index-bad") transfers[0].uniqueId = "bad";
+      if (fault === "index-contract") transfers[0].rawContract.address = q.recipient;
+      if (fault === "index-dup") transfers.push(transfers[0]);
+      return Response.json({
+        ...reply,
+        result: { transfers, pageKey: fault === "index-page" ? "incomplete" : undefined },
+      });
     }
     assert.equal(request.method, "eth_getLogs");
     const { fromBlock, toBlock, topics, address } = request.params[0];
@@ -226,6 +256,21 @@ async function main() {
   }
   fault = "";
 
+  process.env.USDC_RECONCILE_RPC_URL = "https://base-mainnet.g.alchemy.com/v2/test";
+  for (const [mode, status] of [
+    ["index", 200],
+    ["index-bad", 502],
+    ["index-page", 422],
+    ["index-dup", 502],
+    ["index-contract", 502],
+  ] as const) {
+    fault = mode;
+    const r = await read(q);
+    check("範囲制限時の同一接続先での照合 " + mode, r.status === status);
+    if (status === 200) assert.deepEqual((r.body as any).candidates, historical().candidates);
+  }
+  fault = "";
+  process.env.USDC_RECONCILE_RPC_URL = "https://rpc.invalid";
   const run = async (args: Record<string, string>, method: "GET" | "POST", next: boolean) => {
     const requestUrl = method === "GET" ? url + "?" + new URLSearchParams(args) : url;
     const request = (sig?: string) => {

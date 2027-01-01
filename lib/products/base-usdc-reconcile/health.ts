@@ -8,11 +8,11 @@ export async function verifyReference() {
   const checkedAt = new Date().toISOString();
   const response = await run(fixture.q);
   if (response.status !== 200) {
-    const { stage, code } = response.body as { stage?: string; code: string };
-    return { ok: false, checkedAt, code: "REFERENCE_UNAVAILABLE", stage: stage ?? code };
+    const { stage, code, reason } = response.body as { stage?: string; code: string; reason?: string };
+    return { ok: false, checkedAt, code: "REFERENCE_UNAVAILABLE", stage: stage ?? code, reason };
   }
   type Candidate = Hit & { time: string; offsetSec: number };
-  const actual = (response.body as { candidates: Candidate[] }).candidates;
+  const { candidates: actual, source } = response.body as { candidates: Candidate[]; source: { method: string } };
   const expected = historical().candidates as Candidate[];
   const ok =
     actual.length === expected.length &&
@@ -27,5 +27,7 @@ export async function verifyReference() {
         row.offsetSec === ref.offsetSec
       );
     });
-  return ok ? { ok, checkedAt, matched: actual.length } : { ok, checkedAt, code: "REFERENCE_MISMATCH" };
+  return ok
+    ? { ok, checkedAt, matched: actual.length, method: source.method }
+    : { ok, checkedAt, code: "REFERENCE_MISMATCH" };
 }
